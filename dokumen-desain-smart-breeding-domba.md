@@ -35,7 +35,7 @@
 | Lihat pedigree viewer | ✅ | ✅ |
 | Lihat hasil kalkulasi kekerabatan & rekomendasi | ✅ | ✅ (tidak bisa memicu recompute manual) |
 | Bulk import data (CSV) | ✅ | ❌ |
-| Hapus data | ✅ | ❌ |
+| Nonaktifkan data (bukan hapus fisik) | ✅ | ❌ |
 
 ---
 
@@ -91,7 +91,7 @@ Fungsi admin (bulk import, verifikasi) **tetap mensyaratkan koneksi aktif** — 
 | Status proses | Admin memantau lewat endpoint status (polling) atau notifikasi push (FCM) saat job selesai |
 | Recompute kekerabatan setelah import | Dipicu otomatis setelah job import selesai — recompute penuh seluruh matriks |
 | Recompute setelah verifikasi entri individu | Dipicu otomatis setelah admin memverifikasi sire/dam baru — recompute **inkremental**, hanya individu baru tersebut |
-| Permintaan lihat hasil kekerabatan (Mode 1 & 2, Modul 7) | **Selalu membaca dari tabel cache**, tidak pernah menghitung ulang on-demand secara penuh |
+| Permintaan lihat hasil kekerabatan (Mode 1 & 2, Modul 7) | **Membaca dari tabel cache**, tidak pernah menghitung ulang seluruh populasi on-demand. **Pengecualian:** Mode 1 untuk pasangan yang tidak ada di cache (mis. salah satu bukan breeding stock aktif) dihitung langsung untuk satu pasangan itu saja |
 
 ---
 
@@ -176,7 +176,7 @@ User
 - Pencarian & filter (ID, nama, status, rentang tanggal lahir) — penting untuk skala ±2000 record
 - Entri dari peternak berstatus *pending* sampai admin verifikasi sire/dam
 
-**Implementasi:** Endpoint REST standar (`GET/POST/PUT /domba`), endpoint khusus `POST /domba/import` (menerima file, memicu job queue), endpoint `POST /domba/{id}/verify` (khusus admin), endpoint `POST /domba/bulk-verify` (verifikasi massal, menerima array id — tetap dibungkus transaction agar tidak ada verifikasi separuh jalan jika salah satu id gagal validasi).
+**Implementasi:** Endpoint REST standar (`GET/POST/PUT /domba`), endpoint khusus `POST /domba/import` (menerima file, memicu job queue), endpoint `POST /domba/{id}/verify` (khusus admin), endpoint `POST /domba/bulk-verify` (verifikasi massal, menerima array id — tetap dibungkus transaction agar tidak ada verifikasi separuh jalan jika salah satu id gagal validasi), endpoint `POST /domba/{id}/deactivate` (penonaktifan — bukan hapus fisik; `status = non_aktif`, tercatat di audit log).
 
 ---
 
@@ -191,7 +191,7 @@ User
 **Implementasi:** Query rekursif (recursive CTE MySQL 8+) untuk traversal naik (leluhur) dan turun (keturunan) dari satu titik individu; hasil di-cache sisi client untuk navigasi cepat antar simpul.
 
 **Catatan pendekatan query (relevan ke keamanan — lihat dokumen `desain-basis-data-keamanan-smart-breeding.md` Bagian 2 & 6):** Eloquent standar tidak mendukung `WITH RECURSIVE` secara native, sehingga traversal silsilah di modul ini **tidak** memakai Eloquent seperti modul CRUD lainnya. Dua opsi:
-- **Direkomendasikan:** paket `staudenmeir/laravel-adjacency-list`, yang membentuk recursive CTE lewat interface Eloquent (query builder membentuk SQL secara otomatis) — mengurangi risiko human error pada parameter binding dibanding menulis raw SQL manual.
+- **Dipilih:** raw SQL recursive CTE yang menelusuri dua parent (`sire_id` + `dam_id`) sekaligus, dipusatkan di satu kelas `PedigreeQuery` dengan parameter binding wajib. Paket `staudenmeir/laravel-adjacency-list` **tidak dipakai**: mode tree-nya mengasumsikan satu parent per node, sedangkan silsilah domba punya dua parent (graf); mode graph-nya butuh tabel pivot tambahan yang harus dijaga sinkron dengan `sire_id`/`dam_id` (risiko dua sumber data). Detail di `konvensi-proyek-server-laravel.md` Bagian 6.
 - **Alternatif:** raw SQL manual via `DB::select($query, $bindings)` dengan parameter binding wajib — **tidak boleh** string interpolation langsung ke query.
 
 Karena ini satu-satunya titik di sistem yang berpotensi tidak memakai proteksi otomatis Eloquent, endpoint ini wajib masuk rencana pengujian SQL injection secara eksplisit (checklist keamanan basis data, poin 6).
@@ -354,7 +354,6 @@ Indeks_gabungan = (w1 × (1 − F_normalized)) + (w2 × Skor_performa_pasangan)
 
 ## 7. Hal yang Masih Terbuka
 
-- Hasil diskusi ulang PM dengan klien soal akses data — menentukan apakah data simulasi tetap dipakai sepanjang proyek atau bisa diganti data agregat/tersamarkan dari klien
 - Desain data simulasi harus sengaja meniru kondisi realistis (rasio pejantan-induk timpang, silsilah tidak lengkap), bukan data "bersih"
 - Konfirmasi ekspektasi ke klien bahwa sistem ini proyek akademik mandiri, bukan pengganti sistem pencatatan mereka
 - Konfirmasi kondisi konektivitas internet riil di lokasi kandang (masih asumsi, belum divalidasi langsung ke klien)
