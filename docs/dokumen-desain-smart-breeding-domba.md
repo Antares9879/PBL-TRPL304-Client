@@ -121,6 +121,7 @@ Domba
 
 PerformaDomba          // riwayat, append-only
 - id (PK)
+- client_uuid (unique, nullable)   // idempotency sinkronisasi offline; NULL untuk entri buatan server
 - domba_id (FK → Domba.id)
 - tanggal_catat
 - berat
@@ -354,6 +355,7 @@ Indeks_gabungan = (w1 × (1 − F_normalized)) + (w2 × Skor_performa_pasangan)
 
 ## 7. Hal yang Masih Terbuka
 
+- Hasil diskusi ulang PM dengan klien soal akses data — menentukan apakah data simulasi tetap dipakai sepanjang proyek atau bisa diganti data agregat/tersamarkan dari klien
 - Desain data simulasi harus sengaja meniru kondisi realistis (rasio pejantan-induk timpang, silsilah tidak lengkap), bukan data "bersih"
 - Konfirmasi ekspektasi ke klien bahwa sistem ini proyek akademik mandiri, bukan pengganti sistem pencatatan mereka
 - Konfirmasi kondisi konektivitas internet riil di lokasi kandang (masih asumsi, belum divalidasi langsung ke klien)
