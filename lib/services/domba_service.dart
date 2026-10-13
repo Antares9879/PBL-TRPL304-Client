@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 
 import '../models/domba_model.dart';
@@ -18,7 +19,7 @@ class DombaService {
       final response = await _apiService.dio.get(
         '/domba',
         queryParameters: {
-          if (cursor != null) 'cursor': cursor,
+          'cursor': ?cursor,
           'limit': limit,
           if (search != null && search.trim().isNotEmpty)
             'search': search.trim(),
@@ -35,8 +36,12 @@ class DombaService {
         if (cursor == null &&
             (search == null || search.trim().isEmpty) &&
             jenisKelamin == null) {
-          // Cache hanya halaman pertama (untuk offline mode)
-          await _syncService.cacheDombaList(rawData);
+          try {
+            await _syncService.cacheDombaList(rawData);
+          } catch (error, stackTrace) {
+            debugPrint('Gagal menyimpan cache data domba: $error');
+            debugPrintStack(stackTrace: stackTrace);
+          }
         }
 
         return {'success': true, 'data': dombas, 'meta': meta};

@@ -1,7 +1,9 @@
 import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
+
 import '../core/database/local_database.dart';
 import 'api_service.dart';
 
@@ -9,7 +11,11 @@ class OfflineSyncService {
   final ApiService _apiService = ApiService();
 
   /// Menambahkan request ke dalam antrean (Queue) saat offline
-  Future<bool> enqueueRequest(String endpoint, String method, Map<String, dynamic> payload) async {
+  Future<bool> enqueueRequest(
+    String endpoint,
+    String method,
+    Map<String, dynamic> payload,
+  ) async {
     if (kIsWeb) return false;
 
     final db = await LocalDatabase.instance.database;
@@ -54,8 +60,10 @@ class OfflineSyncService {
         await db.delete('sync_queue', where: 'id = ?', whereArgs: [id]);
       } catch (e) {
         // Jika gagal (masih offline atau error lain), biarkan di antrean
-        print('Gagal memproses item antrean: \$e');
-        if (e is DioException && (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.unknown)) {
+        debugPrint('Gagal memproses item antrean: $e');
+        if (e is DioException &&
+            (e.type == DioExceptionType.connectionTimeout ||
+                e.type == DioExceptionType.unknown)) {
           // Putus koneksi, berhenti memproses sisa antrean
           break;
         }
@@ -68,24 +76,26 @@ class OfflineSyncService {
     if (kIsWeb) return;
 
     final db = await LocalDatabase.instance.database;
-    Batch batch = db.batch();
-    
-    // Opsional: Hapus cache lama (atau gunakan INSERT OR REPLACE)
-    await db.delete('domba_cache');
+    await db.transaction((txn) async {
+      final batch = txn.batch();
+      await txn.delete('domba_cache');
 
-    for (var domba in dombaList) {
-      batch.insert('domba_cache', {
-        'id': domba['id'],
-        'tag_id': domba['tag_id'],
-        'nama': domba['nama'],
-        'jenis_kelamin': domba['jenis_kelamin'],
-        'status': domba['status'],
-        'rumpun': domba['rumpun'],
-        'raw_json': jsonEncode(domba),
-      });
-    }
-    
-    await batch.commit(noResult: true);
+      for (final domba in dombaList) {
+        batch.insert('domba_cache', {
+          'id': domba['id'],
+          'tag_id': domba['tag_id'],
+          'nama': domba['nama'],
+          'jenis_kelamin': domba['jenis_kelamin'],
+          'status': domba['status'],
+          'rumpun': domba['rumpun'],
+          'sire_id': domba['sire_id'],
+          'dam_id': domba['dam_id'],
+          'raw_json': jsonEncode(domba),
+        });
+      }
+
+      await batch.commit(noResult: true);
+    });
   }
 
   /// Membaca cache Domba saat offline
@@ -103,7 +113,7 @@ class OfflineSyncService {
 
     final db = await LocalDatabase.instance.database;
     Batch batch = db.batch();
-    
+
     await db.delete('perkawinan_cache');
 
     for (var p in perkawinanList) {
@@ -116,7 +126,7 @@ class OfflineSyncService {
         'raw_json': jsonEncode(p),
       });
     }
-    
+
     await batch.commit(noResult: true);
   }
 
