@@ -19,8 +19,9 @@ class LocalDatabase {
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _createDB,
+      onUpgrade: _onUpgrade,
     );
   }
 
@@ -51,8 +52,8 @@ CREATE TABLE domba_cache (
   jenis_kelamin $textNullable,
   status $textNullable,
   rumpun $textNullable,
-  sire_id $integerType,
-  dam_id $integerType,
+  sire_id INTEGER,
+  dam_id INTEGER,
   created_at $textNullable,
   updated_at $textNullable,
   raw_json $textType
@@ -73,6 +74,43 @@ CREATE TABLE perkawinan_cache (
   raw_json $textType
 )
 ''');
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      const integerType = 'INTEGER NOT NULL';
+      const textType = 'TEXT NOT NULL';
+      const textNullable = 'TEXT';
+      await db.execute('''
+CREATE TABLE domba_cache_new (
+  id $integerType PRIMARY KEY,
+  tag_id $textType,
+  nama $textNullable,
+  jenis_kelamin $textNullable,
+  status $textNullable,
+  rumpun $textNullable,
+  sire_id INTEGER,
+  dam_id INTEGER,
+  created_at $textNullable,
+  updated_at $textNullable,
+  raw_json $textType
+)
+''');
+      await db.execute('''
+INSERT INTO domba_cache_new (
+  id, tag_id, nama, jenis_kelamin, status, rumpun, sire_id, dam_id,
+  created_at, updated_at, raw_json
+)
+SELECT
+  id, tag_id, nama, jenis_kelamin, status, rumpun, sire_id, dam_id,
+  created_at, updated_at, raw_json
+FROM domba_cache
+''');
+      await db.execute('DROP TABLE domba_cache');
+      await db.execute(
+        'ALTER TABLE domba_cache_new RENAME TO domba_cache',
+      );
+    }
   }
 
   Future close() async {

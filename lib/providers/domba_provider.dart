@@ -43,19 +43,24 @@ class DombaListNotifier extends StateNotifier<AsyncValue<List<DombaModel>>> {
     _hasMore = true;
     _isFetchingMore = false;
 
-    final result = await _service.getDaftarDomba(
-      search: _search,
-      jenisKelamin: _jenisKelamin,
-    );
-    if (requestGeneration != _requestGeneration) return;
+    try {
+      final result = await _service.getDaftarDomba(
+        search: _search,
+        jenisKelamin: _jenisKelamin,
+      );
+      if (requestGeneration != _requestGeneration) return;
 
-    if (result['success'] == true) {
-      final data = result['data'] as List<DombaModel>;
-      _nextCursor = result['meta']['next_cursor'];
-      _hasMore = result['meta']['has_more'] ?? false;
-      state = AsyncValue.data(data);
-    } else {
-      state = AsyncValue.error(result['message'], StackTrace.current);
+      if (result['success'] == true) {
+        final data = result['data'] as List<DombaModel>;
+        _nextCursor = result['meta']['next_cursor'];
+        _hasMore = result['meta']['has_more'] ?? false;
+        state = AsyncValue.data(data);
+      } else {
+        state = AsyncValue.error(result['message'], StackTrace.current);
+      }
+    } catch (error, stackTrace) {
+      if (requestGeneration != _requestGeneration) return;
+      state = AsyncValue.error(error, stackTrace);
     }
   }
 
