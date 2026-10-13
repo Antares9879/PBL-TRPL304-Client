@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+
 import '../models/domba_model.dart';
 import 'api_service.dart';
 import 'offline_sync_service.dart';
@@ -7,32 +8,43 @@ class DombaService {
   final ApiService _apiService = ApiService();
   final OfflineSyncService _syncService = OfflineSyncService();
 
-  Future<Map<String, dynamic>> getDaftarDomba({String? cursor, int limit = 20}) async {
+  Future<Map<String, dynamic>> getDaftarDomba({
+    String? cursor,
+    int limit = 20,
+    String? search,
+    String? jenisKelamin,
+  }) async {
     try {
-      final response = await _apiService.dio.get('/domba', queryParameters: {
-        if (cursor != null) 'cursor': cursor,
-        'limit': limit,
-      });
+      final response = await _apiService.dio.get(
+        '/domba',
+        queryParameters: {
+          if (cursor != null) 'cursor': cursor,
+          'limit': limit,
+          if (search != null && search.trim().isNotEmpty)
+            'search': search.trim(),
+          if (jenisKelamin != null && jenisKelamin.trim().isNotEmpty)
+            'jenis_kelamin': jenisKelamin.trim(),
+        },
+      );
 
       if (response.data['success'] == true) {
         final List<dynamic> rawData = response.data['data'];
         final dombas = rawData.map((e) => DombaModel.fromJson(e)).toList();
         final meta = response.data['meta'];
-        
-        if (cursor == null) {
+
+        if (cursor == null &&
+            (search == null || search.trim().isEmpty) &&
+            jenisKelamin == null) {
           // Cache hanya halaman pertama (untuk offline mode)
           await _syncService.cacheDombaList(rawData);
         }
 
-        return {
-          'success': true,
-          'data': dombas,
-          'meta': meta,
-        };
+        return {'success': true, 'data': dombas, 'meta': meta};
       }
       return {'success': false, 'message': 'Gagal mengambil data'};
     } on DioException catch (e) {
-      if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.unknown) {
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.unknown) {
         // Fallback ke Cache Offline
         if (cursor == null) {
           final cachedData = await _syncService.getCachedDombaList();
@@ -55,7 +67,7 @@ class DombaService {
       if (response.data['success'] == true) {
         return {
           'success': true,
-          'data': DombaModel.fromJson(response.data['data'])
+          'data': DombaModel.fromJson(response.data['data']),
         };
       }
       return {'success': false, 'message': 'Gagal mengambil detail'};
@@ -70,26 +82,56 @@ class DombaService {
       if (response.data['success'] == true) {
         return {'success': true, 'data': response.data['data']};
       }
-      return {'success': false, 'message': response.data['message'] ?? 'Gagal menambah data'};
+      return {
+        'success': false,
+        'message': response.data['message'] ?? 'Gagal menambah data',
+      };
     } on DioException catch (e) {
-      if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.unknown) {
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.unknown) {
         // Masukkan ke Queue jika offline
-        await _syncService.enqueueRequest('/domba', 'POST', data);
-        return {'success': true, 'message': 'Data tersimpan offline dan akan dikirim saat online', 'is_offline': true};
+        final queued = await _syncService.enqueueRequest(
+          '/domba',
+          'POST',
+          data,
+        );
+        if (queued) {
+          return {
+            'success': true,
+            'message': 'Data tersimpan offline dan akan dikirim saat online',
+            'is_offline': true,
+          };
+        }
+        return {
+          'success': false,
+          'message': 'Tidak dapat menyimpan antrean offline pada web.',
+        };
       }
-      return {'success': false, 'message': e.response?.data['message'] ?? e.message};
+      return {
+        'success': false,
+        'message': e.response?.data['message'] ?? e.message,
+      };
     }
   }
 
-  Future<Map<String, dynamic>> verifyDomba(int id, Map<String, dynamic> data) async {
+  Future<Map<String, dynamic>> verifyDomba(
+    int id,
+    Map<String, dynamic> data,
+  ) async {
     try {
-      final response = await _apiService.dio.post('/domba/$id/verify', data: data);
+      final response = await _apiService.dio.post(
+        '/domba/$id/verify',
+        data: data,
+      );
       if (response.data['success'] == true) {
         return {'success': true};
       }
       return {'success': false, 'message': 'Gagal verifikasi'};
     } on DioException catch (e) {
-      return {'success': false, 'message': e.response?.data['message'] ?? e.message};
+      return {
+        'success': false,
+        'message': e.response?.data['message'] ?? e.message,
+      };
     }
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/domba_model.dart';
@@ -16,6 +18,7 @@ class _DombaListScreenState extends ConsumerState<DombaListScreen> {
   String _selectedFilter = 'Semua';
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  Timer? _searchDebounce;
 
   @override
   void initState() {
@@ -25,9 +28,18 @@ class _DombaListScreenState extends ConsumerState<DombaListScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() {});
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      ref.read(dombaListProvider.notifier).setSearch(value);
+    });
   }
 
   void _onScroll() {
@@ -105,9 +117,7 @@ class _DombaListScreenState extends ConsumerState<DombaListScreen> {
                   // Search Bar
                   TextField(
                     controller: _searchController,
-                    onChanged: (val) {
-                      setState(() {});
-                    },
+                    onChanged: _onSearchChanged,
                     decoration: InputDecoration(
                       hintText: 'Cari ID atau nama domba',
                       prefixIcon: const Icon(Icons.search, color: AppTheme.textGrey),
@@ -116,7 +126,7 @@ class _DombaListScreenState extends ConsumerState<DombaListScreen> {
                               icon: const Icon(Icons.clear, size: 18),
                               onPressed: () {
                                 _searchController.clear();
-                                setState(() {});
+                                _onSearchChanged('');
                               },
                             )
                           : const Icon(Icons.tune, color: AppTheme.textGrey),
@@ -283,7 +293,12 @@ class _DombaListScreenState extends ConsumerState<DombaListScreen> {
   Widget _buildFilterChip(String label) {
     final isSelected = _selectedFilter == label;
     return GestureDetector(
-      onTap: () => setState(() => _selectedFilter = label),
+      onTap: () {
+        setState(() => _selectedFilter = label);
+        ref.read(dombaListProvider.notifier).setJenisKelamin(
+              label == 'Semua' ? null : label.toLowerCase(),
+            );
+      },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         decoration: BoxDecoration(

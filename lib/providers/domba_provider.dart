@@ -14,17 +14,41 @@ class DombaListNotifier extends StateNotifier<AsyncValue<List<DombaModel>>> {
   final DombaService _service;
   String? _nextCursor;
   bool _hasMore = true;
+  bool _isFetchingMore = false;
+  int _requestGeneration = 0;
+  String _search = '';
+  String? _jenisKelamin;
 
   DombaListNotifier(this._service) : super(const AsyncValue.loading()) {
     fetchInitial();
   }
 
+  Future<void> setSearch(String search) async {
+    final normalizedSearch = search.trim();
+    if (_search == normalizedSearch) return;
+    _search = normalizedSearch;
+    await fetchInitial();
+  }
+
+  Future<void> setJenisKelamin(String? jenisKelamin) async {
+    if (_jenisKelamin == jenisKelamin) return;
+    _jenisKelamin = jenisKelamin;
+    await fetchInitial();
+  }
+
   Future<void> fetchInitial() async {
+    final requestGeneration = ++_requestGeneration;
     state = const AsyncValue.loading();
     _nextCursor = null;
     _hasMore = true;
-    
-    final result = await _service.getDaftarDomba();
+    _isFetchingMore = false;
+
+    final result = await _service.getDaftarDomba(
+      search: _search,
+      jenisKelamin: _jenisKelamin,
+    );
+    if (requestGeneration != _requestGeneration) return;
+
     if (result['success'] == true) {
       final data = result['data'] as List<DombaModel>;
       _nextCursor = result['meta']['next_cursor'];
@@ -36,20 +60,34 @@ class DombaListNotifier extends StateNotifier<AsyncValue<List<DombaModel>>> {
   }
 
   Future<void> fetchMore() async {
-    if (!_hasMore || state.isLoading) return;
+    if (!_hasMore || state.isLoading || _isFetchingMore) return;
 
     // We retain current data while loading more
+    final requestGeneration = _requestGeneration;
     final currentData = state.value ?? [];
-    
-    final result = await _service.getDaftarDomba(cursor: _nextCursor);
-    if (result['success'] == true) {
-      final newData = result['data'] as List<DombaModel>;
-      _nextCursor = result['meta']['next_cursor'];
-      _hasMore = result['meta']['has_more'] ?? false;
-      state = AsyncValue.data([...currentData, ...newData]);
-    } else {
-      // Could handle error better, but for now just keep old data
-      state = AsyncValue.data(currentData); 
+    _isFetchingMore = true;
+
+    try {
+      final result = await _service.getDaftarDomba(
+        cursor: _nextCursor,
+        search: _search,
+        jenisKelamin: _jenisKelamin,
+      );
+      if (requestGeneration != _requestGeneration) return;
+
+      if (result['success'] == true) {
+        final newData = result['data'] as List<DombaModel>;
+        _nextCursor = result['meta']['next_cursor'];
+        _hasMore = result['meta']['has_more'] ?? false;
+        state = AsyncValue.data([...currentData, ...newData]);
+      } else {
+        // Could handle error better, but for now just keep old data
+        state = AsyncValue.data(currentData);
+      }
+    } finally {
+      if (requestGeneration == _requestGeneration) {
+        _isFetchingMore = false;
+      }
     }
   }
 }
