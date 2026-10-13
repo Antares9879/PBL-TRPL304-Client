@@ -1,0 +1,117 @@
+import 'dart:convert';
+import 'package:dio/dio.dart';
+import 'package:sqflite/sqflite.dart';
+import '../core/database/local_database.dart';
+import 'api_service.dart';
+
+class OfflineSyncService {
+  final ApiService _apiService = ApiService();
+
+  /// Menambahkan request ke dalam antrean (Queue) saat offline
+  Future<void> enqueueRequest(String endpoint, String method, Map<String, dynamic> payload) async {
+    final db = await LocalDatabase.instance.database;
+    await db.insert('sync_queue', {
+      'endpoint': endpoint,
+      'method': method,
+      'payload': jsonEncode(payload),
+      'status': 'pending',
+      'created_at': DateTime.now().toIso8601String(),
+    });
+  }
+
+  /// Menjalankan antrean (Queue) saat internet tersedia
+  Future<void> processQueue() async {
+    final db = await LocalDatabase.instance.database;
+    final List<Map<String, dynamic>> queue = await db.query(
+      'sync_queue',
+      where: 'status = ?',
+      whereArgs: ['pending'],
+      orderBy: 'created_at ASC',
+    );
+
+    if (queue.isEmpty) return;
+
+    for (var item in queue) {
+      try {
+        final endpoint = item['endpoint'] as String;
+        final method = item['method'] as String;
+        final payload = jsonDecode(item['payload'] as String);
+        final id = item['id'] as int;
+
+        if (method.toUpperCase() == 'POST') {
+          await _apiService.dio.post(endpoint, data: payload);
+        } else if (method.toUpperCase() == 'PUT') {
+          await _apiService.dio.put(endpoint, data: payload);
+        }
+
+        // Jika berhasil, hapus dari antrean (atau update status)
+        await db.delete('sync_queue', where: 'id = ?', whereArgs: [id]);
+      } catch (e) {
+        // Jika gagal (masih offline atau error lain), biarkan di antrean
+        print('Gagal memproses item antrean: \$e');
+        if (e is DioException && (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.unknown)) {
+          // Putus koneksi, berhenti memproses sisa antrean
+          break;
+        }
+      }
+    }
+  }
+
+  /// Menyimpan cache data Domba dari API ke lokal
+  Future<void> cacheDombaList(List<dynamic> dombaList) async {
+    final db = await LocalDatabase.instance.database;
+    Batch batch = db.batch();
+    
+    // Opsional: Hapus cache lama (atau gunakan INSERT OR REPLACE)
+    await db.delete('domba_cache');
+
+    for (var domba in dombaList) {
+      batch.insert('domba_cache', {
+        'id': domba['id'],
+        'tag_id': domba['tag_id'],
+        'nama': domba['nama'],
+        'jenis_kelamin': domba['jenis_kelamin'],
+        'status': domba['status'],
+        'rumpun': domba['rumpun'],
+        'raw_json': jsonEncode(domba),
+      });
+    }
+    
+    await batch.commit(noResult: true);
+  }
+
+  /// Membaca cache Domba saat offline
+  Future<List<dynamic>> getCachedDombaList() async {
+    final db = await LocalDatabase.instance.database;
+    final result = await db.query('domba_cache');
+    return result.map((e) => jsonDecode(e['raw_json'] as String)).toList();
+  }
+
+  /// Menyimpan cache Perkawinan
+  Future<void> cachePerkawinanList(List<dynamic> perkawinanList) async {
+    final db = await LocalDatabase.instance.database;
+    Batch batch = db.batch();
+    
+    await db.delete('perkawinan_cache');
+
+    for (var p in perkawinanList) {
+      batch.insert('perkawinan_cache', {
+        'id': p['id'],
+        'pejantan_id': p['pejantan_id'],
+        'induk_id': p['induk_id'],
+        'tanggal_kawin': p['tanggal_kawin'],
+        'status': p['status'],
+        'raw_json': jsonEncode(p),
+      });
+    }
+    
+    await batch.commit(noResult: true);
+  }
+
+  /// Membaca cache Perkawinan saat offline
+  Future<List<dynamic>> getCachedPerkawinanList() async {
+    final db = await LocalDatabase.instance.database;
+    final result = await db.query('perkawinan_cache');
+    return result.map((e) => jsonDecode(e['raw_json'] as String)).toList();
+  }
+}

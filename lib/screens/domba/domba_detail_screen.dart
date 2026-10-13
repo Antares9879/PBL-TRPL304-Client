@@ -1,0 +1,634 @@
+﻿import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
+import '../../models/domba_model.dart';
+import '../../models/performa_model.dart';
+import '../../services/performa_service.dart';
+
+class DombaDetailScreen extends StatefulWidget {
+  final DombaModel? domba;
+  const DombaDetailScreen({super.key, this.domba});
+
+  @override
+  State<DombaDetailScreen> createState() => _DombaDetailScreenState();
+}
+
+class _DombaDetailScreenState extends State<DombaDetailScreen> {
+  int _selectedTabIndex = 0;
+  final PerformaService _performaService = PerformaService();
+  List<PerformaModel> _riwayatPerforma = [];
+  bool _isLoadingPerforma = false;
+  String? _errorPerforma;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPerformaData();
+  }
+
+  Future<void> _loadPerformaData() async {
+    if (widget.domba == null) return;
+    setState(() {
+      _isLoadingPerforma = true;
+      _errorPerforma = null;
+    });
+
+    final res = await _performaService.getRiwayatPerforma(widget.domba!.id);
+    if (mounted) {
+      if (res['success'] == true) {
+        setState(() {
+          _riwayatPerforma = res['data'] as List<PerformaModel>;
+          _isLoadingPerforma = false;
+        });
+      } else {
+        setState(() {
+          _errorPerforma = res['message'];
+          _isLoadingPerforma = false;
+        });
+      }
+    }
+  }
+
+  String _formatAge(String? birthDateStr) {
+    if (birthDateStr == null || birthDateStr.isEmpty) return '-';
+    try {
+      final birthDate = DateTime.parse(birthDateStr);
+      final now = DateTime.now();
+      int months = (now.year - birthDate.year) * 12 + now.month - birthDate.month;
+      if (now.day < birthDate.day) months--;
+      if (months < 0) return 'Baru lahir';
+      final years = months ~/ 12;
+      final remMonths = months % 12;
+      if (years > 0) {
+        return '$years th $remMonths bln';
+      }
+      return '$remMonths bln';
+    } catch (_) {
+      return '-';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = widget.domba?.nama ?? 'Tanpa Nama';
+    final tagId = widget.domba?.tagId ?? 'PENDING';
+    final gender = widget.domba?.jenisKelamin ?? 'Jantan';
+    final ras = widget.domba?.ras ?? 'Lokal';
+    final isFemale = gender.toLowerCase() == 'betina';
+    final statusVerifikasi = widget.domba?.statusVerifikasi ?? 'pending';
+    final isVerified = statusVerifikasi.toLowerCase() == 'terverifikasi';
+    
+    return Scaffold(
+      backgroundColor: AppTheme.backgroundLight,
+      appBar: AppBar(
+        backgroundColor: AppTheme.backgroundLight,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: AppTheme.textDark),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('SMART BREEDING DOMBA', style: TextStyle(color: AppTheme.primaryDark, fontSize: 10, fontWeight: FontWeight.bold)),
+            Text('Detail & Tracking Domba', style: TextStyle(color: AppTheme.textDark, fontSize: 18, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh, color: AppTheme.textDark),
+            tooltip: 'Muat ulang data',
+            onPressed: _loadPerformaData,
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Top Badge
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: AppTheme.tagGreen, borderRadius: BorderRadius.circular(12)),
+                  child: const Icon(Icons.badge_outlined, size: 20, color: AppTheme.primaryDark),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('REGISTRY TERNAK DATABASE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.primaryDark)),
+                    Text(
+                      'Individu $gender Dewasa ($ras)',
+                      style: const TextStyle(fontSize: 12, color: AppTheme.textGrey),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            
+            // Header Card
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8F1E8),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Stack(
+                        children: [
+                          CircleAvatar(
+                            radius: 32,
+                            backgroundColor: AppTheme.tagGreen.withOpacity(0.4),
+                            child: const Icon(Icons.pets, size: 32, color: AppTheme.primaryDark),
+                          ),
+                          Positioned(
+                            bottom: 0,
+                            right: 0,
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: const BoxDecoration(color: AppTheme.primaryDark, shape: BoxShape.circle),
+                              child: Icon(isFemale ? Icons.female : Icons.male, size: 12, color: Colors.white),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    name,
+                                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, fontFamily: 'Georgia', color: AppTheme.textDark),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(color: AppTheme.tagGreen, borderRadius: BorderRadius.circular(12)),
+                                  child: Text(ras, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.primaryDark)),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text('$tagId • $gender • Kandang: ${widget.domba?.kandang ?? "-"}', style: const TextStyle(fontSize: 13, color: AppTheme.textDark)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: isVerified ? AppTheme.tagGreen : AppTheme.tagRed,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.circle, size: 8, color: isVerified ? AppTheme.primaryDark : Colors.red.shade900),
+                            const SizedBox(width: 6),
+                            Text(
+                              isVerified ? 'Terverifikasi' : 'Pending Verifikasi',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: isVerified ? AppTheme.primaryDark : Colors.red.shade900,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(color: Colors.white.withOpacity(0.8), borderRadius: BorderRadius.circular(16)),
+                        child: Text(
+                          widget.domba?.status.replaceAll('_', ' ').toUpperCase() ?? 'AKTIF',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textDark),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            
+            // Tabs
+            Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8F1E8),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  _buildTab('Biodata', 0),
+                  _buildTab('Pedigree', 1),
+                  _buildTab('Tracking Bobot (${_riwayatPerforma.length})', 2),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+            
+            // Tab Content
+            if (_selectedTabIndex == 0) _buildBiodataTab(),
+            if (_selectedTabIndex == 1) _buildPedigreeTab(),
+            if (_selectedTabIndex == 2) _buildPerformaTab(),
+            
+            const SizedBox(height: 24),
+            
+            // Action Buttons
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () => _showTambahPerformaModal(context),
+                icon: const Icon(Icons.add_circle_outline),
+                label: const Text('Input Data Tracking / Timbangan Baru', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTab(String title, int index) {
+    final isSelected = _selectedTabIndex == index;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _selectedTabIndex = index),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: isSelected ? Colors.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: isSelected ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4)] : null,
+          ),
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+              color: isSelected ? AppTheme.textDark : AppTheme.textGrey,
+              fontSize: 11,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBiodataTab() {
+    final ageStr = _formatAge(widget.domba?.tanggalLahir);
+    final lahirStr = widget.domba?.tanggalLahir != null ? '${widget.domba!.tanggalLahir} ($ageStr)' : '-';
+    final latestWeight = _riwayatPerforma.isNotEmpty ? '${_riwayatPerforma.first.berat} kg' : '-';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.info_outline, size: 20),
+                SizedBox(width: 8),
+                Text('Informasi Dasar', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ],
+            ),
+            Text('DB ID: #${widget.domba?.id ?? "-"}', style: const TextStyle(fontSize: 12, color: AppTheme.textGrey, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _buildInfoRow('Tanggal Lahir', lahirStr),
+        const Divider(color: AppTheme.tagGrey),
+        _buildInfoRow('Ras Ternak', widget.domba?.ras ?? '-'),
+        const Divider(color: AppTheme.tagGrey),
+        _buildInfoRow('Lokasi Kandang', widget.domba?.kandang ?? 'Belum ditentukan'),
+        const Divider(color: AppTheme.tagGrey),
+        _buildInfoRow('Pejantan (Sire ID)', widget.domba?.sireId != null ? 'Sire #${widget.domba!.sireId}' : (widget.domba?.isFoundationStock == true ? 'Foundation Stock' : 'Belum tercatat')),
+        const Divider(color: AppTheme.tagGrey),
+        _buildInfoRow('Indukan (Dam ID)', widget.domba?.damId != null ? 'Dam #${widget.domba!.damId}' : (widget.domba?.isFoundationStock == true ? 'Foundation Stock' : 'Belum tercatat')),
+        
+        const SizedBox(height: 32),
+        const Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.show_chart, size: 20),
+                SizedBox(width: 8),
+                Text('Ringkasan Tracking', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            _buildPerformaCard(latestWeight, 'Bobot Terakhir', Icons.scale_outlined),
+            const SizedBox(width: 12),
+            _buildPerformaCard('${_riwayatPerforma.length}x', 'Total Timbang', Icons.assignment_outlined),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildInfoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(color: AppTheme.textGrey)),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPerformaCard(String value, String label, IconData icon) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE5EBE5)),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 20, color: AppTheme.primaryDark),
+            const SizedBox(height: 12),
+            Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Text(label, style: const TextStyle(fontSize: 10, color: AppTheme.textGrey)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPedigreeTab() {
+    final sireText = widget.domba?.sireId != null ? 'Sire ID: #${widget.domba!.sireId}' : (widget.domba?.isFoundationStock == true ? 'Foundation Stock' : 'Belum tercatat');
+    final damText = widget.domba?.damId != null ? 'Dam ID: #${widget.domba!.damId}' : (widget.domba?.isFoundationStock == true ? 'Foundation Stock' : 'Belum tercatat');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Silsilah (Pedigree)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5EBE5))),
+          child: Column(
+            children: [
+              _buildPedigreeNode('${widget.domba?.tagId ?? "Ternak"} (${widget.domba?.nama ?? ""})', widget.domba?.ras ?? 'Domba', true),
+              _buildPedigreeLine(),
+              Row(
+                children: [
+                  Expanded(child: _buildPedigreeNode(sireText, 'Pejantan (Sire)', false)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _buildPedigreeNode(damText, 'Indukan (Dam)', false)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPedigreeNode(String title, String subtitle, bool isMain) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: isMain ? AppTheme.primaryDark : const Color(0xFFE8F1E8),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        children: [
+          Text(title, style: TextStyle(fontSize: isMain ? 14 : 11, fontWeight: FontWeight.bold, color: isMain ? Colors.white : AppTheme.textDark), textAlign: TextAlign.center),
+          const SizedBox(height: 2),
+          Text(subtitle, style: TextStyle(fontSize: 9, color: isMain ? Colors.white70 : AppTheme.textGrey), textAlign: TextAlign.center),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPedigreeLine() {
+    return SizedBox(
+      height: 24,
+      child: Center(
+        child: Container(width: 2, color: const Color(0xFFE5EBE5)),
+      ),
+    );
+  }
+
+  Widget _buildPerformaTab() {
+    if (_isLoadingPerforma) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(32.0),
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    if (_errorPerforma != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            children: [
+              const Icon(Icons.error_outline, color: Colors.red),
+              const SizedBox(height: 8),
+              Text('Gagal memuat tracking data: $_errorPerforma'),
+              TextButton(onPressed: _loadPerformaData, child: const Text('Coba Lagi')),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_riwayatPerforma.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(24),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const Column(
+          children: [
+            Icon(Icons.scale, size: 48, color: AppTheme.textGrey),
+            SizedBox(height: 12),
+            Text('Belum ada riwayat timbangan di database untuk domba ini.', style: TextStyle(color: AppTheme.textGrey)),
+            SizedBox(height: 4),
+            Text('Klik tombol di bawah untuk mencatat timbangan pertama.', style: TextStyle(fontSize: 12, color: AppTheme.primaryDark)),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('Histori Tracking Live', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text('${_riwayatPerforma.length} Pencatatan', style: const TextStyle(fontSize: 12, color: AppTheme.textGrey)),
+          ],
+        ),
+        const SizedBox(height: 16),
+        ..._riwayatPerforma.map((p) => _buildHistoriRecord(
+          p.tanggalCatat,
+          'Bobot: ${p.berat} kg',
+          'BCS: ${p.bcsScore ?? "-"} • ${p.catatanKesehatan ?? "Kondisi normal"}',
+        )),
+      ],
+    );
+  }
+
+  Widget _buildHistoriRecord(String date, String title, String subtitle) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5EBE5)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                const SizedBox(height: 4),
+                Text(subtitle, style: const TextStyle(fontSize: 11, color: AppTheme.textGrey)),
+              ],
+            ),
+          ),
+          Text(date, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.primaryDark)),
+        ],
+      ),
+    );
+  }
+
+  void _showTambahPerformaModal(BuildContext context) {
+    if (widget.domba == null) return;
+    final beratCtrl = TextEditingController();
+    final bcsCtrl = TextEditingController(text: '3.0');
+    final catatanCtrl = TextEditingController();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+          left: 24,
+          right: 24,
+          top: 24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Input Timbangan: ${widget.domba!.nama}',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textDark),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: beratCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Berat Badan (kg)',
+                hintText: 'Contoh: 35.5',
+                prefixIcon: Icon(Icons.scale),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: bcsCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'BCS Score (1.0 - 5.0)',
+                hintText: 'Contoh: 3.5',
+                prefixIcon: Icon(Icons.grade_outlined),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: catatanCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Catatan Kesehatan',
+                hintText: 'Contoh: Sehat, nafsu makan bagus',
+                prefixIcon: Icon(Icons.notes),
+              ),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton(
+              onPressed: () async {
+                final berat = double.tryParse(beratCtrl.text.trim());
+                if (berat == null) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Masukkan berat badan yang valid')));
+                  return;
+                }
+                final bcs = double.tryParse(bcsCtrl.text.trim());
+                Navigator.pop(ctx);
+
+                final nowStr = DateTime.now().toIso8601String().substring(0, 10);
+                final res = await _performaService.tambahPerforma({
+                  'domba_id': widget.domba!.id,
+                  'tanggal_catat': nowStr,
+                  'berat': berat,
+                  'bcs_score': bcs,
+                  'catatan_kesehatan': catatanCtrl.text.trim(),
+                });
+
+                if (mounted) {
+                  if (res['success'] == true) {
+                    ScaffoldMessenger.of(mounted ? context : ctx).showSnackBar(const SnackBar(content: Text('Data timbangan tersimpan ke database!')));
+                    _loadPerformaData();
+                  } else {
+                    ScaffoldMessenger.of(mounted ? context : ctx).showSnackBar(SnackBar(content: Text('Gagal menyimpan: ${res['message']}')));
+                  }
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 48),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              child: const Text('Simpan ke Database'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
