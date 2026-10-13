@@ -46,8 +46,11 @@ class PerkawinanService {
       return {'success': false, 'message': response.data['message'] ?? 'Gagal mencatat perkawinan'};
     } on DioException catch (e) {
       if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.unknown) {
-        await _syncService.enqueueRequest('/perkawinan', 'POST', data);
-        return {'success': true, 'message': 'Data tersimpan offline dan akan dikirim saat online', 'is_offline': true};
+        final queued = await _syncService.enqueueRequest('/perkawinan', 'POST', data);
+        if (queued) {
+          return {'success': true, 'message': 'Data tersimpan offline dan akan dikirim saat online', 'is_offline': true};
+        }
+        return {'success': false, 'message': 'Tidak dapat menyimpan antrean offline pada web.'};
       }
       return {'success': false, 'message': e.response?.data['message'] ?? e.message};
     }
@@ -62,8 +65,11 @@ class PerkawinanService {
       return {'success': false, 'message': response.data['message'] ?? 'Gagal melaporkan kelahiran'};
     } on DioException catch (e) {
       if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.unknown) {
-        await _syncService.enqueueRequest('/perkawinan/$perkawinanId/laporkan-kelahiran', 'POST', data);
-        return {'success': true, 'message': 'Laporan kelahiran tersimpan offline', 'is_offline': true};
+        final queued = await _syncService.enqueueRequest('/perkawinan/$perkawinanId/laporkan-kelahiran', 'POST', data);
+        if (queued) {
+          return {'success': true, 'message': 'Laporan kelahiran tersimpan offline', 'is_offline': true};
+        }
+        return {'success': false, 'message': 'Tidak dapat menyimpan antrean offline pada web.'};
       }
       return {'success': false, 'message': e.response?.data['message'] ?? e.message};
     }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import '../core/database/local_database.dart';
 import 'api_service.dart';
@@ -8,7 +9,9 @@ class OfflineSyncService {
   final ApiService _apiService = ApiService();
 
   /// Menambahkan request ke dalam antrean (Queue) saat offline
-  Future<void> enqueueRequest(String endpoint, String method, Map<String, dynamic> payload) async {
+  Future<bool> enqueueRequest(String endpoint, String method, Map<String, dynamic> payload) async {
+    if (kIsWeb) return false;
+
     final db = await LocalDatabase.instance.database;
     await db.insert('sync_queue', {
       'endpoint': endpoint,
@@ -17,10 +20,13 @@ class OfflineSyncService {
       'status': 'pending',
       'created_at': DateTime.now().toIso8601String(),
     });
+    return true;
   }
 
   /// Menjalankan antrean (Queue) saat internet tersedia
   Future<void> processQueue() async {
+    if (kIsWeb) return;
+
     final db = await LocalDatabase.instance.database;
     final List<Map<String, dynamic>> queue = await db.query(
       'sync_queue',
@@ -59,6 +65,8 @@ class OfflineSyncService {
 
   /// Menyimpan cache data Domba dari API ke lokal
   Future<void> cacheDombaList(List<dynamic> dombaList) async {
+    if (kIsWeb) return;
+
     final db = await LocalDatabase.instance.database;
     Batch batch = db.batch();
     
@@ -82,6 +90,8 @@ class OfflineSyncService {
 
   /// Membaca cache Domba saat offline
   Future<List<dynamic>> getCachedDombaList() async {
+    if (kIsWeb) return [];
+
     final db = await LocalDatabase.instance.database;
     final result = await db.query('domba_cache');
     return result.map((e) => jsonDecode(e['raw_json'] as String)).toList();
@@ -89,6 +99,8 @@ class OfflineSyncService {
 
   /// Menyimpan cache Perkawinan
   Future<void> cachePerkawinanList(List<dynamic> perkawinanList) async {
+    if (kIsWeb) return;
+
     final db = await LocalDatabase.instance.database;
     Batch batch = db.batch();
     
@@ -110,6 +122,8 @@ class OfflineSyncService {
 
   /// Membaca cache Perkawinan saat offline
   Future<List<dynamic>> getCachedPerkawinanList() async {
+    if (kIsWeb) return [];
+
     final db = await LocalDatabase.instance.database;
     final result = await db.query('perkawinan_cache');
     return result.map((e) => jsonDecode(e['raw_json'] as String)).toList();
