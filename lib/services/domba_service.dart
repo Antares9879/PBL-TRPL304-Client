@@ -139,4 +139,55 @@ class DombaService {
       };
     }
   }
+
+  Future<Map<String, dynamic>> updateDomba(
+    int id,
+    Map<String, dynamic> data,
+  ) async {
+    try {
+      debugPrint('[DombaService] Updating domba $id with data: $data');
+      final response = await _apiService.dio.put(
+        '/domba/$id',
+        data: data,
+      );
+      debugPrint('[DombaService] Update response: ${response.data}');
+      if (response.data['success'] == true) {
+        return {'success': true, 'data': response.data['data']};
+      }
+      return {
+        'success': false,
+        'message': response.data['message'] ?? 'Gagal mengupdate data',
+      };
+    } on DioException catch (e) {
+      debugPrint('[DombaService] Update error: ${e.response?.data}');
+      return {
+        'success': false,
+        'message': e.response?.data['message'] ?? e.message,
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> deactivateDomba(
+    int id, {
+    String? alasan,
+  }) async {
+    try {
+      final response = await _apiService.dio.post(
+        '/domba/$id/deactivate',
+        data: alasan != null ? {'alasan': alasan} : {},
+      );
+      if (response.data['success'] == true) {
+        return {'success': true, 'data': response.data['data']};
+      }
+      return {
+        'success': false,
+        'message': response.data['message'] ?? 'Gagal menonaktifkan domba',
+      };
+    } on DioException catch (e) {
+      return {
+        'success': false,
+        'message': e.response?.data['message'] ?? e.message,
+      };
+    }
+  }
 }

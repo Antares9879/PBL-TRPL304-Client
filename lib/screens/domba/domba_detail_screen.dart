@@ -3,7 +3,10 @@ import 'package:uuid/uuid.dart';
 import '../../theme/app_theme.dart';
 import '../../models/domba_model.dart';
 import '../../models/performa_model.dart';
+import '../../models/user_model.dart';
 import '../../services/performa_service.dart';
+import '../../services/domba_service.dart';
+import '../../services/auth_service.dart';
 
 class DombaDetailScreen extends StatefulWidget {
   final DombaModel? domba;
@@ -16,15 +19,32 @@ class DombaDetailScreen extends StatefulWidget {
 class _DombaDetailScreenState extends State<DombaDetailScreen> {
   int _selectedTabIndex = 0;
   final PerformaService _performaService = PerformaService();
+  final DombaService _dombaService = DombaService();
+  final AuthService _authService = AuthService();
   List<PerformaModel> _riwayatPerforma = [];
   bool _isLoadingPerforma = false;
   String? _errorPerforma;
+  UserModel? _currentUser;
+  bool _isLoadingUser = true;
 
   @override
   void initState() {
     super.initState();
+    _loadUserData();
     _loadPerformaData();
   }
+
+  Future<void> _loadUserData() async {
+    final user = await _authService.getMe();
+    if (mounted) {
+      setState(() {
+        _currentUser = user;
+        _isLoadingUser = false;
+      });
+    }
+  }
+
+  bool get _isAdmin => _currentUser?.role.toLowerCase() == 'admin';
 
   Future<void> _loadPerformaData() async {
     if (widget.domba == null) return;
@@ -100,6 +120,40 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
             tooltip: 'Muat ulang data',
             onPressed: _loadPerformaData,
           ),
+          if (_isAdmin && !_isLoadingUser)
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert, color: AppTheme.textDark),
+              tooltip: 'Opsi Admin',
+              onSelected: (value) {
+                if (value == 'change_status') {
+                  _showChangeStatusDialog();
+                } else if (value == 'deactivate') {
+                  _showDeactivateDialog();
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'change_status',
+                  child: Row(
+                    children: [
+                      Icon(Icons.edit, size: 20),
+                      SizedBox(width: 12),
+                      Text('Ubah Status Domba'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'deactivate',
+                  child: Row(
+                    children: [
+                      Icon(Icons.block, size: 20, color: Colors.red),
+                      SizedBox(width: 12),
+                      Text('Nonaktifkan Domba', style: TextStyle(color: Colors.red)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           const SizedBox(width: 8),
         ],
       ),
@@ -667,6 +721,280 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showChangeStatusDialog() {
+    if (widget.domba == null) return;
+
+    final currentStatus = widget.domba!.status;
+    String? selectedStatus = currentStatus;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Ubah Status Domba'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Domba: ${widget.domba!.nama} (${widget.domba!.tagId})',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+              const Text('Pilih Status Baru:', style: TextStyle(fontSize: 12, color: AppTheme.textGrey)),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: selectedStatus,
+                decoration: const InputDecoration(
+                  labelText: 'Status',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'aktif', child: Text('Aktif')),
+                  DropdownMenuItem(value: 'breeding_stock', child: Text('Breeding Stock')),
+                  DropdownMenuItem(value: 'non_aktif', child: Text('Non Aktif')),
+                ],
+                onChanged: (value) {
+                  setDialogState(() {
+                    selectedStatus = value;
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.orange.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.orange.shade200),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.info_outline, size: 20, color: Colors.orange),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Perubahan status akan tercatat di audit log',
+                        style: TextStyle(fontSize: 11, color: Colors.orange),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              onPressed: selectedStatus == currentStatus
+                  ? null
+                  : () async {
+                      final navigator = Navigator.of(context);
+                      final scaffoldMessenger = ScaffoldMessenger.of(context);
+                      
+                      Navigator.pop(ctx);
+                      
+                      // Show loading
+                      showDialog(
+                        context: context,
+                        barrierDismissible: false,
+                        builder: (ctx) => const Center(child: CircularProgressIndicator()),
+                      );
+
+                      final result = await _dombaService.updateDomba(
+                        widget.domba!.id,
+                        {'status': selectedStatus},
+                      );
+
+                      if (mounted) {
+                        navigator.pop(); // Close loading
+                        
+                        if (result['success'] == true) {
+                          scaffoldMessenger.showSnackBar(
+                            SnackBar(
+                              content: Text('Status domba berhasil diubah ke ${selectedStatus?.replaceAll('_', ' ').toUpperCase()}'),
+                              backgroundColor: Colors.green,
+                            ),
+                          );
+                          // Pop back to list
+                          navigator.pop(true);
+                        } else {
+                          scaffoldMessenger.showSnackBar(
+                            SnackBar(
+                              content: Text('Gagal mengubah status: ${result['message']}'),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                        }
+                      }
+                    },
+              child: const Text('Simpan Perubahan'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showDeactivateDialog() {
+    if (widget.domba == null) return;
+
+    final alasanCtrl = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.warning, color: Colors.red),
+            SizedBox(width: 8),
+            Text('Nonaktifkan Domba'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Anda akan menonaktifkan domba:',
+              style: const TextStyle(fontSize: 12, color: AppTheme.textGrey),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${widget.domba!.nama} (${widget.domba!.tagId})',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.red.shade50,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.red.shade200),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.info_outline, size: 20, color: Colors.red),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Perhatian:',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.red),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 6),
+                  Text(
+                    '• Data domba tetap tersimpan (tidak dihapus)\n• Untuk menjaga integritas silsilah\n• Aksi ini tercatat di audit log',
+                    style: TextStyle(fontSize: 11, color: Colors.red),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: alasanCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Alasan (opsional)',
+                hintText: 'Contoh: Dijual, mati, dipindahkan',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              final navigator = Navigator.of(context);
+              final scaffoldMessenger = ScaffoldMessenger.of(context);
+              
+              Navigator.pop(ctx);
+              
+              // Show confirmation
+              final confirm = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Konfirmasi'),
+                  content: const Text('Apakah Anda yakin ingin menonaktifkan domba ini?'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: const Text('Tidak'),
+                    ),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.red,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text('Ya, Nonaktifkan'),
+                    ),
+                  ],
+                ),
+              );
+
+              if (confirm != true) return;
+
+              // Show loading
+              if (mounted) {
+                showDialog(
+                  context: context,
+                  barrierDismissible: false,
+                  builder: (ctx) => const Center(child: CircularProgressIndicator()),
+                );
+              }
+
+              final alasan = alasanCtrl.text.trim();
+              final result = await _dombaService.deactivateDomba(
+                widget.domba!.id,
+                alasan: alasan.isNotEmpty ? alasan : null,
+              );
+
+              if (mounted) {
+                navigator.pop(); // Close loading
+                
+                if (result['success'] == true) {
+                  scaffoldMessenger.showSnackBar(
+                    const SnackBar(
+                      content: Text('Domba berhasil dinonaktifkan'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                  // Pop back to list
+                  navigator.pop(true);
+                } else {
+                  scaffoldMessenger.showSnackBar(
+                    SnackBar(
+                      content: Text('Gagal menonaktifkan: ${result['message']}'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              }
+            },
+            child: const Text('Nonaktifkan'),
+          ),
+        ],
       ),
     );
   }
