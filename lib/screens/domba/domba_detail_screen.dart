@@ -3,10 +3,12 @@ import 'package:uuid/uuid.dart';
 import '../../theme/app_theme.dart';
 import '../../models/domba_model.dart';
 import '../../models/performa_model.dart';
+import '../../models/pedigree_model.dart';
 import '../../models/user_model.dart';
 import '../../services/performa_service.dart';
 import '../../services/domba_service.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/pedigree_tree_widget.dart';
 
 class DombaDetailScreen extends StatefulWidget {
   final DombaModel? domba;
@@ -26,12 +28,20 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
   String? _errorPerforma;
   UserModel? _currentUser;
   bool _isLoadingUser = true;
+  
+  // Pedigree state
+  PedigreeResponse? _pedigreeData;
+  bool _isLoadingPedigree = false;
+  String? _errorPedigree;
+  String _pedigreeArah = 'leluhur';
+  int _pedigreeKedalaman = 3;
 
   @override
   void initState() {
     super.initState();
     _loadUserData();
     _loadPerformaData();
+    _loadPedigreeData();
   }
 
   Future<void> _loadUserData() async {
@@ -45,6 +55,34 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
   }
 
   bool get _isAdmin => _currentUser?.role.toLowerCase() == 'admin';
+
+  Future<void> _loadPedigreeData() async {
+    if (widget.domba == null) return;
+    setState(() {
+      _isLoadingPedigree = true;
+      _errorPedigree = null;
+    });
+
+    final res = await _dombaService.getPedigree(
+      widget.domba!.id,
+      arah: _pedigreeArah,
+      kedalaman: _pedigreeKedalaman,
+    );
+    
+    if (mounted) {
+      if (res['success'] == true) {
+        setState(() {
+          _pedigreeData = res['data'] as PedigreeResponse;
+          _isLoadingPedigree = false;
+        });
+      } else {
+        setState(() {
+          _errorPedigree = res['message'];
+          _isLoadingPedigree = false;
+        });
+      }
+    }
+  }
 
   Future<void> _loadPerformaData() async {
     if (widget.domba == null) return;
@@ -118,7 +156,10 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
           IconButton(
             icon: const Icon(Icons.refresh, color: AppTheme.textDark),
             tooltip: 'Muat ulang data',
-            onPressed: _loadPerformaData,
+            onPressed: () {
+              _loadPerformaData();
+              _loadPedigreeData();
+            },
           ),
           if (_isAdmin && !_isLoadingUser)
             PopupMenuButton<String>(
@@ -441,58 +482,146 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
   }
 
   Widget _buildPedigreeTab() {
-    final sireText = widget.domba?.sireId != null ? 'Sire ID: #${widget.domba!.sireId}' : (widget.domba?.isFoundationStock == true ? 'Foundation Stock' : 'Belum tercatat');
-    final damText = widget.domba?.damId != null ? 'Dam ID: #${widget.domba!.damId}' : (widget.domba?.isFoundationStock == true ? 'Foundation Stock' : 'Belum tercatat');
+    if (_isLoadingPedigree) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(32.0),
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('Silsilah (Pedigree)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5EBE5))),
+    if (_errorPedigree != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
           child: Column(
             children: [
-              _buildPedigreeNode('${widget.domba?.tagId ?? "Ternak"} (${widget.domba?.nama ?? ""})', widget.domba?.ras ?? 'Domba', true),
-              _buildPedigreeLine(),
-              Row(
-                children: [
-                  Expanded(child: _buildPedigreeNode(sireText, 'Pejantan (Sire)', false)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _buildPedigreeNode(damText, 'Indukan (Dam)', false)),
-                ],
+              const Icon(Icons.error_outline, color: Colors.red, size: 48),
+              const SizedBox(height: 8),
+              Text('Gagal memuat data pedigree: $_errorPedigree'),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: _loadPedigreeData,
+                child: const Text('Coba Lagi'),
               ),
             ],
           ),
         ),
+      );
+    }
+
+    if (_pedigreeData == null) {
+      return Container(
+        padding: const EdgeInsets.all(24),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const Column(
+          children: [
+            Icon(Icons.account_tree, size: 48, color: AppTheme.textGrey),
+            SizedBox(height: 12),
+            Text('Data pedigree tidak tersedia.', style: TextStyle(color: AppTheme.textGrey)),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('Silsilah (Pedigree)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.tune, size: 20),
+              tooltip: 'Atur tampilan pedigree',
+              onSelected: (value) {
+                if (value.startsWith('arah_')) {
+                  setState(() {
+                    _pedigreeArah = value.replaceFirst('arah_', '');
+                  });
+                  _loadPedigreeData();
+                } else if (value.startsWith('depth_')) {
+                  setState(() {
+                    _pedigreeKedalaman = int.parse(value.replaceFirst('depth_', ''));
+                  });
+                  _loadPedigreeData();
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  enabled: false,
+                  child: Text('Arah Pedigree:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                ),
+                PopupMenuItem(
+                  value: 'arah_leluhur',
+                  child: Row(
+                    children: [
+                      Icon(_pedigreeArah == 'leluhur' ? Icons.check : null, size: 16),
+                      const SizedBox(width: 8),
+                      const Text('Leluhur (Ancestors)'),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'arah_keturunan',
+                  child: Row(
+                    children: [
+                      Icon(_pedigreeArah == 'keturunan' ? Icons.check : null, size: 16),
+                      const SizedBox(width: 8),
+                      const Text('Keturunan (Descendants)'),
+                    ],
+                  ),
+                ),
+                const PopupMenuDivider(),
+                const PopupMenuItem(
+                  enabled: false,
+                  child: Text('Kedalaman:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                ),
+                ...List.generate(6, (i) => i + 1).map((depth) => PopupMenuItem(
+                  value: 'depth_$depth',
+                  child: Row(
+                    children: [
+                      Icon(_pedigreeKedalaman == depth ? Icons.check : null, size: 16),
+                      const SizedBox(width: 8),
+                      Text('$depth Generasi'),
+                    ],
+                  ),
+                )),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE8F1E8),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            '${_pedigreeData!.arah == "leluhur" ? "Leluhur" : "Keturunan"} • ${_pedigreeData!.kedalaman} gen • ${_pedigreeData!.jumlahSimpul} simpul${_pedigreeData!.terpotong ? " (terpotong)" : ""}',
+            style: const TextStyle(fontSize: 11, color: AppTheme.textDark),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE5EBE5)),
+          ),
+          child: PedigreeTreeWidget(
+            pedigreeData: _pedigreeData!,
+            arah: _pedigreeArah,
+          ),
+        ),
       ],
-    );
-  }
-
-  Widget _buildPedigreeNode(String title, String subtitle, bool isMain) {
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: isMain ? AppTheme.primaryDark : const Color(0xFFE8F1E8),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        children: [
-          Text(title, style: TextStyle(fontSize: isMain ? 14 : 11, fontWeight: FontWeight.bold, color: isMain ? Colors.white : AppTheme.textDark), textAlign: TextAlign.center),
-          const SizedBox(height: 2),
-          Text(subtitle, style: TextStyle(fontSize: 9, color: isMain ? Colors.white70 : AppTheme.textGrey), textAlign: TextAlign.center),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPedigreeLine() {
-    return SizedBox(
-      height: 24,
-      child: Center(
-        child: Container(width: 2, color: const Color(0xFFE5EBE5)),
-      ),
     );
   }
 

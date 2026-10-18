@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 
 import '../models/domba_model.dart';
+import '../models/pedigree_model.dart';
 import 'api_service.dart';
 import 'offline_sync_service.dart';
 
@@ -182,6 +183,37 @@ class DombaService {
       return {
         'success': false,
         'message': response.data['message'] ?? 'Gagal menonaktifkan domba',
+      };
+    } on DioException catch (e) {
+      return {
+        'success': false,
+        'message': e.response?.data['message'] ?? e.message,
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> getPedigree(
+    int id, {
+    String arah = 'leluhur',
+    int kedalaman = 4,
+  }) async {
+    try {
+      final response = await _apiService.dio.get(
+        '/domba/$id/pedigree',
+        queryParameters: {
+          'arah': arah,
+          'kedalaman': kedalaman,
+        },
+      );
+      if (response.data['success'] == true) {
+        return {
+          'success': true,
+          'data': PedigreeResponse.fromJson(response.data),
+        };
+      }
+      return {
+        'success': false,
+        'message': response.data['message'] ?? 'Gagal mengambil data pedigree',
       };
     } on DioException catch (e) {
       return {
