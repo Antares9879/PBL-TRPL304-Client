@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
 import '../../theme/app_theme.dart';
 import '../../models/domba_model.dart';
 import '../../models/performa_model.dart';
@@ -538,7 +539,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
   void _showTambahPerformaModal(BuildContext context) {
     if (widget.domba == null) return;
     final beratCtrl = TextEditingController();
-    final bcsCtrl = TextEditingController(text: '3.0');
+    final bcsCtrl = TextEditingController();
     final catatanCtrl = TextEditingController();
 
     showModalBottomSheet(
@@ -567,7 +568,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
               controller: beratCtrl,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(
-                labelText: 'Berat Badan (kg)',
+                labelText: 'Berat Badan (kg) *',
                 hintText: 'Contoh: 35.5',
                 prefixIcon: Icon(Icons.scale),
               ),
@@ -585,6 +586,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: catatanCtrl,
+              maxLines: 2,
               decoration: const InputDecoration(
                 labelText: 'Catatan Kesehatan',
                 hintText: 'Contoh: Sehat, nafsu makan bagus',
@@ -594,22 +596,59 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: () async {
-                final berat = double.tryParse(beratCtrl.text.trim());
-                if (berat == null) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Masukkan berat badan yang valid')));
+                // Validasi: berat wajib diisi
+                final beratText = beratCtrl.text.trim();
+                if (beratText.isEmpty) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('Berat badan wajib diisi'))
+                  );
                   return;
                 }
-                final bcs = double.tryParse(bcsCtrl.text.trim());
+
+                // Parse dan validasi berat
+                final berat = double.tryParse(beratText);
+                if (berat == null || berat < 0.5 || berat > 200) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('Berat harus berupa angka antara 0.5 - 200 kg'))
+                  );
+                  return;
+                }
+
+                // Parse BCS jika diisi
+                double? bcs;
+                final bcsText = bcsCtrl.text.trim();
+                if (bcsText.isNotEmpty) {
+                  bcs = double.tryParse(bcsText);
+                  if (bcs == null || bcs < 1.0 || bcs > 5.0) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      const SnackBar(content: Text('BCS Score harus antara 1.0 - 5.0'))
+                    );
+                    return;
+                  }
+                }
+
                 Navigator.pop(ctx);
 
+                // Generate UUID untuk idempotency
+                const uuid = Uuid();
+                final clientUuid = uuid.v4();
+
                 final nowStr = DateTime.now().toIso8601String().substring(0, 10);
-                final res = await _performaService.tambahPerforma({
+                
+                // Build request data
+                final Map<String, dynamic> requestData = {
+                  'client_uuid': clientUuid,
                   'domba_id': widget.domba!.id,
                   'tanggal_catat': nowStr,
                   'berat': berat,
-                  'bcs_score': bcs,
-                  'catatan_kesehatan': catatanCtrl.text.trim(),
-                });
+                };
+
+                if (bcs != null) requestData['bcs_score'] = bcs;
+                
+                final catatanText = catatanCtrl.text.trim();
+                if (catatanText.isNotEmpty) requestData['catatan_kesehatan'] = catatanText;
+
+                final res = await _performaService.tambahPerforma(requestData);
 
                 if (mounted) {
                   if (res['success'] == true) {
