@@ -167,27 +167,78 @@ file: <csv>
 
 ---
 
-## 4. Modul 2 — Pedigree Viewer
+## 4. Modul 2 — Pedigree Viewer  *(pengganti Bagian 4 di `docs/kontrak-api-smart-breeding.md`)*
 
 | Method | Path | Role | Deskripsi |
 |---|---|---|---|
-| GET | `/domba/{id}/pedigree` | Admin, Peternak | Pohon silsilah individu |
+| GET | `/domba/{id}/pedigree` | Admin, Peternak | Pohon silsilah satu individu (`{id}` wajib angka; selain itu 404) |
 
-**GET /domba/{id}/pedigree?arah=leluhur&kedalaman=4**
-- `arah`: `leluhur` (ke atas) atau `keturunan` (ke bawah)
-- `kedalaman`: default 4, maksimum 6 (dibatasi — traversal terlalu dalam mahal secara query meski pakai CTE)
+**Query params**
+
+| Param | Nilai | Default | Keterangan |
+|---|---|---|---|
+| `arah` | `leluhur` \| `keturunan` | `leluhur` | di luar enum → 422 |
+| `kedalaman` | integer 1–6 | `4` | di luar rentang / bukan integer → 422. Dibatasi karena traversal rekursif mahal |
+
+**Semua status domba** (termasuk `pending` dan `non_aktif`) boleh menjadi akar dan simpul. Simpul `pending` bisa membawa
+tetua yang belum diverifikasi admin dan `tag_id` null — client wajib menampilkan `status_verifikasi`.
+
+**Field simpul** (sama untuk kedua arah): `id, tag_id, nama, jenis_kelamin, tanggal_lahir, ras, status, status_verifikasi, kelengkapan_data, terpotong`
+- `arah=leluhur` menambah `sire` dan `dam` (objek simpul, atau `null`).
+- `arah=keturunan` menambah `anak` (array simpul, `[]` bila tidak ada).
+
+**`kelengkapan_data`** — per simpul, dihitung dari kolom `sire_id`/`dam_id`/`is_foundation_stock` simpul itu sendiri (bukan agregat pohon):
+
+| Nilai | Arti |
+|---|---|
+| `lengkap` | sire dan dam keduanya tercatat |
+| `sebagian` | hanya salah satu tercatat |
+| `foundation` | keduanya NULL **secara disengaja** (`is_foundation_stock = true`, ternak dari luar) |
+| `tidak_diketahui` | keduanya NULL tanpa flag foundation = data silsilah hilang |
+
+**`terpotong`** — per simpul: `true` bila simpul itu masih punya tetua (leluhur) / anak (keturunan) yang **tidak ikut ditampilkan**,
+karena batas `kedalaman` atau batas jumlah simpul. `sire: null` / `anak: []` **hanya** berarti "tidak ada" bila `terpotong = false`.
+
+**Pedigree collapse:** individu yang sama muncul di setiap cabang yang memuatnya (mis. kakek yang sama lewat jalur ayah dan ibu).
+
+**`meta`:** `arah`, `kedalaman`, `jumlah_simpul` (dihitung per kemunculan), `batas_simpul` (500), `terpotong` (true bila ada simpul terpotong).
+Batas simpul berlaku untuk kedua arah, tetapi praktis hanya kena pada `keturunan`; simpul diisi per level (level dangkal utuh lebih dulu).
+
 ```json
+// GET /domba/501/pedigree?arah=leluhur&kedalaman=2
 {
   "success": true,
   "data": {
-    "id": 501, "tag_id": "D-2001",
-    "sire": { "id": 12, "tag_id": "...", "sire": {...}, "dam": {...} },
-    "dam": { "id": 34, "tag_id": "...", "sire": null, "dam": null },
-    "kelengkapan_data": "sebagian"
-  }
+    "id": 501, "tag_id": "D-2001", "nama": null, "jenis_kelamin": "betina", "tanggal_lahir": "2026-01-10",
+    "ras": "Dorper", "status": "aktif", "status_verifikasi": "terverifikasi",
+    "kelengkapan_data": "lengkap", "terpotong": false,
+    "sire": { "id": 12, "tag_id": "...", "...": "...", "kelengkapan_data": "lengkap", "terpotong": false,
+              "sire": { "id": 3, "kelengkapan_data": "foundation", "terpotong": false, "sire": null, "dam": null, "...": "..." },
+              "dam":  { "id": 4, "kelengkapan_data": "tidak_diketahui", "terpotong": false, "sire": null, "dam": null, "...": "..." } },
+    "dam":  { "id": 34, "kelengkapan_data": "lengkap", "terpotong": true, "sire": null, "dam": null, "...": "..." }
+  },
+  "meta": { "arah": "leluhur", "kedalaman": 2, "jumlah_simpul": 5, "batas_simpul": 500, "terpotong": true }
 }
 ```
-> Implementasi via raw SQL recursive CTE terparameterisasi (`PedigreeQuery`) — lihat catatan keamanan di dokumen `desain-basis-data-keamanan-smart-breeding.md` Bagian 2 & 6.
+```json
+// GET /domba/12/pedigree?arah=keturunan&kedalaman=1
+{
+  "success": true,
+  "data": { "id": 12, "...": "...", "kelengkapan_data": "lengkap", "terpotong": false,
+            "anak": [ { "id": 501, "...": "...", "terpotong": true, "anak": [] } ] },
+  "meta": { "arah": "keturunan", "kedalaman": 1, "jumlah_simpul": 2, "batas_simpul": 500, "terpotong": true }
+}
+```
+
+| Kode | Kondisi |
+|---|---|
+| 200 | sukses |
+| 401 | tanpa/tidak valid token |
+| 404 | domba tidak ada, atau `{id}` bukan angka murni |
+| 422 | `arah` / `kedalaman` tidak valid |
+
+> Implementasi: raw SQL recursive CTE terparameterisasi hanya di `app/Queries/PedigreeQuery.php`; pohon dirakit di PHP (`app/Support/PedigreeTreeBuilder.php`).
+> Catatan keamanan di dokumen `desain-basis-data-keamanan-smart-breeding.md` Bagian 2 & 6.
 
 ---
 
@@ -206,6 +257,38 @@ file: <csv>
 { "success": true, "data": { "id": 9001, ... } }
 ```
 > `bcs_score` murni informasional — tidak ikut dihitung sebagai trait di Skor Performa Mode 3 (Bagian 7).
+
+# Kontrak API — Modul 3 Performa (Pembaruan)
+
+Berlaku untuk semua role terautentikasi (`auth:sanctum`). Tabel **append-only**: tidak ada endpoint ubah/hapus;
+koreksi data dikirim sebagai entri baru.
+
+## POST /api/v1/performa
+
+| Field | Tipe | Wajib | Aturan |
+|---|---|---|---|
+| `client_uuid` | string (UUID) | ya | dibuat klien, dipakai untuk idempotency; huruf besar/kecil dianggap sama |
+| `domba_id` | integer | ya | harus ada; domba **terverifikasi** dan **tidak non_aktif** |
+| `tanggal_catat` | string `YYYY-MM-DD` | ya | tidak sebelum `tanggal_lahir`; maksimal besok (toleransi zona waktu) |
+| `berat` | number (kg, maks. 2 desimal) | salah satu dari tiga | 0,5–200 |
+| `bcs_score` | number (maks. 1 desimal) | salah satu dari tiga | 1–5 |
+| `catatan_kesehatan` | string | salah satu dari tiga | maks. 2000 karakter |
+
+`dicatat_oleh` diambil dari token, **bukan** dari body.
+
+| Status | Kondisi |
+|---|---|
+| 201 | entri baru tersimpan |
+| 200 | `client_uuid` sudah pernah diterima **dengan isi yang sama** → entri lama dikembalikan (aman untuk retry sync) |
+| 422 | validasi gagal; domba pending/non_aktif; tanggal sebelum lahir; `client_uuid` sama tetapi isi **berbeda** |
+| 401 | tanpa/tidak valid token |
+
+Response `data`: `id, client_uuid, domba_id, tanggal_catat, berat, bcs_score, catatan_kesehatan, dicatat_oleh, created_at`.
+
+## GET /api/v1/performa?domba_id={id}&limit={1-100}&cursor={opaque}
+
+`domba_id` wajib. Urutan: `tanggal_catat` terbaru dulu, lalu `id` terbaru. `meta.next_cursor` dan `meta.has_more` seperti endpoint lain.
+Bila satu domba punya lebih dari satu entri pada tanggal yang sama (koreksi), perhitungan skor memakai entri dengan `id` terbesar.
 
 ---
 
@@ -272,6 +355,84 @@ file: <csv>
   "meta": { "next_cursor": "...", "has_more": true }
 }
 ```
+
+## 7. Modul 7 — Kekerabatan & Rekomendasi  *(pengganti Bagian 7 di `docs/kontrak-api-smart-breeding.md`)*
+
+| Method | Path | Role | Deskripsi |
+|---|---|---|---|
+| GET | `/kekerabatan/check?domba_a=&domba_b=` | Admin, Peternak | Mode 1 — cek pasangan spesifik |
+| GET | `/kekerabatan/recommend/{domba_id}` | Admin, Peternak | Mode 2 & 3 — rekomendasi ranking (`{domba_id}` wajib angka; selain itu 404) |
+
+Semua nilai F adalah F **anak hipotetik** dari pasangan jantan × betina. Label (dibandingkan pada F yang sudah dibulatkan 5 desimal):
+`aman` F < 0,03125 · `waspada` 0,03125 ≤ F ≤ 0,0625 · `berisiko` F > 0,0625.
+Setiap response sukses membawa `meta.batasan` (daftar kalimat yang **wajib ditampilkan** klien).
+
+### GET /kekerabatan/check
+| Param | Aturan |
+|---|---|
+| `domba_a`, `domba_b` | wajib, integer ≥ 1, ada di tabel `domba`, **berbeda**. Urutan bebas (server menormalisasi menurut jenis kelamin) |
+
+Kedua individu harus berjenis kelamin berbeda dan **terverifikasi** (pending → 422). Status `aktif`/`non_aktif` boleh.
+Pasangan di cache → baca cache; selain itu dihitung langsung untuk pasangan itu saja (`meta.sumber`: `cache` | `hitung_langsung`).
+
+```json
+{ "success": true,
+  "data": { "nilai_f": 0.0625, "label_risiko": "waspada", "tingkat_kepercayaan_data": "sedang" },
+  "meta": { "sumber": "cache", "batasan": ["..."] } }
+```
+`tingkat_kepercayaan_data` = nilai yang **lebih rendah** dari kedua individu. Per individu: pecahan slot leluhur yang diketahui pada 3 generasi (14 slot);
+`tinggi` ≥ 0,9 · `sedang` ≥ 0,5 · `rendah` selain itu. `is_foundation_stock` dihitung lengkap (F=0, bukan "tidak cukup data"); NULL tanpa flag = slot tidak diketahui.
+Individu dengan siklus pada silsilah (data buruk) dianggap tanpa tetua, kepercayaan `rendah`.
+
+### GET /kekerabatan/recommend/{domba_id}
+| Param | Nilai | Default | Keterangan |
+|---|---|---|---|
+| `mode` | `kekerabatan` \| `gabungan` | `kekerabatan` | di luar enum → 422 |
+| `profil` | `konservatif` \| `seimbang` \| `fokus_mutu` | `seimbang` | hanya dipakai bila `mode=gabungan`; di luar enum → 422 |
+| `limit` | integer 1–100 | 20 | |
+| `cursor` | opaque | — | **terikat mode+profil**; dipakai di mode lain → 422 |
+
+Basis boleh individu apa saja yang terverifikasi (tidak harus breeding stock). Kandidat = lawan jenis berstatus `breeding_stock` terverifikasi.
+Paginasi memakai **kursor keyset** (bukan `cursorPaginate()` bawaan); `meta.next_cursor`/`has_more` tetap sama seperti endpoint lain; kursor tetap opaque.
+
+**Mode 2** — urut `nilai_f` naik, lalu `domba_id` naik. Item: `domba_id, tag_id, nilai_f, label_risiko, tingkat_kepercayaan_data`.
+
+**Mode 3** — `indeks_gabungan = w1·(1 − F_normalized) + w2·skor_performa`, `F_normalized = min(F / 0,25, 1)`, `skor_performa` = rata-rata skor basis dan kandidat.
+Profil (w1/w2): konservatif 0,7/0,3 · seimbang 0,5/0,5 · fokus_mutu 0,3/0,7.
+Urutan: yang **berindeks** dulu (indeks turun, seri → F naik → id naik), baru yang **tanpa indeks** (F naik → id naik).
+`indeks_gabungan` = `null` bila basis **atau** kandidat berstatus `tidak_cukup`; tidak pernah diisi 0 atau 0,5.
+
+| Field tambahan Mode 3 | Arti |
+|---|---|
+| `skor_performa` | rata-rata skor basis & kandidat (0–1), `null` bila salah satu tidak cukup |
+| `skor_basis`, `skor_kandidat` | skor masing-masing (0–1) atau `null` |
+| `status_data_performa` / `status_data_basis` / `status_data_kandidat` | `cukup` \| `tidak_cukup` |
+| `agregasi_tidak_langsung` | `true` bila skor salah satu pihak (pejantan) memakai sinyal tidak langsung (rata-rata jumlah anak) |
+| `indeks_gabungan` | 0–1, 4 desimal, atau `null` |
+
+```json
+{ "success": true,
+  "data": [ { "domba_id": 34, "tag_id": "D-1998", "nilai_f": 0.0, "label_risiko": "aman", "tingkat_kepercayaan_data": "tinggi",
+              "skor_performa": 0.82, "skor_basis": 0.7, "skor_kandidat": 0.94, "status_data_performa": "cukup",
+              "status_data_basis": "cukup", "status_data_kandidat": "cukup", "agregasi_tidak_langsung": false, "indeks_gabungan": 0.91 } ],
+  "meta": { "next_cursor": "...", "has_more": true, "mode": "gabungan", "profil": "seimbang",
+            "sumber": "cache", "total_kandidat": 731, "batasan": ["..."] } }
+```
+
+**Skor performa (per individu, breeding stock aktif terverifikasi).** Trait: berat sapih (entri berberat pada umur 90–120 hari, paling dekat hari ke-105;
+seri/koreksi → `id` terbesar) dan rata-rata jumlah anak per kelahiran (induk = `langsung`; pejantan = `tidak_langsung`, bobot 0,5 dibanding 1).
+Normalisasi = **persentil per jenis kelamin** di antara individu yang punya trait itu; kelompok < 10 individu → trait dianggap tidak tersedia.
+`status_data = cukup` bila ≥ 1 trait tersedia (pejantan dengan hanya sinyal tidak langsung tetap `cukup`, ditandai `tidak_langsung`).
+
+| Kode | Kondisi |
+|---|---|
+| 200 | sukses (daftar kosong bila tidak ada kandidat) |
+| 401 | tanpa/tidak valid token |
+| 404 | `{domba_id}` bukan angka murni atau domba tidak ada |
+| 422 | parameter tidak valid; kursor tidak valid / milik mode lain; domba pending; pasangan sejenis (check) |
+
+> Implementasi: `app/Support/KekerabatanCalculator.php` (murni PHP), `app/Services/{Kekerabatan,Rekomendasi,PerformaScore}Service.php`, `app/Queries/{KekerabatanCache,Reproduksi,SkorPerforma}Query.php`.
+> Cache `kekerabatan_cache` hanya berisi jantan × betina breeding stock aktif terverifikasi; dipicu ulang lewat `RecomputeKekerabatanJob` (penuh/inkremental) dan `php artisan kekerabatan:recompute {--full|--domba=}`.
 
 ---
 
