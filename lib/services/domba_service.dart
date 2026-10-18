@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 
 import '../models/domba_model.dart';
+import '../models/pedigree_model.dart';
 import 'api_service.dart';
 import 'offline_sync_service.dart';
 
@@ -132,6 +133,88 @@ class DombaService {
         return {'success': true};
       }
       return {'success': false, 'message': 'Gagal verifikasi'};
+    } on DioException catch (e) {
+      return {
+        'success': false,
+        'message': e.response?.data['message'] ?? e.message,
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> updateDomba(
+    int id,
+    Map<String, dynamic> data,
+  ) async {
+    try {
+      debugPrint('[DombaService] Updating domba $id with data: $data');
+      final response = await _apiService.dio.put(
+        '/domba/$id',
+        data: data,
+      );
+      debugPrint('[DombaService] Update response: ${response.data}');
+      if (response.data['success'] == true) {
+        return {'success': true, 'data': response.data['data']};
+      }
+      return {
+        'success': false,
+        'message': response.data['message'] ?? 'Gagal mengupdate data',
+      };
+    } on DioException catch (e) {
+      debugPrint('[DombaService] Update error: ${e.response?.data}');
+      return {
+        'success': false,
+        'message': e.response?.data['message'] ?? e.message,
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> deactivateDomba(
+    int id, {
+    String? alasan,
+  }) async {
+    try {
+      final response = await _apiService.dio.post(
+        '/domba/$id/deactivate',
+        data: alasan != null ? {'alasan': alasan} : {},
+      );
+      if (response.data['success'] == true) {
+        return {'success': true, 'data': response.data['data']};
+      }
+      return {
+        'success': false,
+        'message': response.data['message'] ?? 'Gagal menonaktifkan domba',
+      };
+    } on DioException catch (e) {
+      return {
+        'success': false,
+        'message': e.response?.data['message'] ?? e.message,
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> getPedigree(
+    int id, {
+    String arah = 'leluhur',
+    int kedalaman = 4,
+  }) async {
+    try {
+      final response = await _apiService.dio.get(
+        '/domba/$id/pedigree',
+        queryParameters: {
+          'arah': arah,
+          'kedalaman': kedalaman,
+        },
+      );
+      if (response.data['success'] == true) {
+        return {
+          'success': true,
+          'data': PedigreeResponse.fromJson(response.data),
+        };
+      }
+      return {
+        'success': false,
+        'message': response.data['message'] ?? 'Gagal mengambil data pedigree',
+      };
     } on DioException catch (e) {
       return {
         'success': false,
