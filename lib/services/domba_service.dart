@@ -15,6 +15,9 @@ class DombaService {
     int limit = 20,
     String? search,
     String? jenisKelamin,
+    String? status,
+    String? statusVerifikasi,
+    String? ras,
   }) async {
     try {
       final response = await _apiService.dio.get(
@@ -26,6 +29,12 @@ class DombaService {
             'search': search.trim(),
           if (jenisKelamin != null && jenisKelamin.trim().isNotEmpty)
             'jenis_kelamin': jenisKelamin.trim(),
+          if (status != null && status.trim().isNotEmpty)
+            'status': status.trim(),
+          if (statusVerifikasi != null && statusVerifikasi.trim().isNotEmpty)
+            'status_verifikasi': statusVerifikasi.trim(),
+          if (ras != null && ras.trim().isNotEmpty)
+            'ras': ras.trim(),
         },
       );
 
@@ -36,7 +45,10 @@ class DombaService {
 
         if (cursor == null &&
             (search == null || search.trim().isEmpty) &&
-            jenisKelamin == null) {
+            jenisKelamin == null &&
+            status == null &&
+            statusVerifikasi == null &&
+            ras == null) {
           try {
             await _syncService.cacheDombaList(rawData);
           } catch (error, stackTrace) {
@@ -130,9 +142,38 @@ class DombaService {
         data: data,
       );
       if (response.data['success'] == true) {
-        return {'success': true};
+        return {'success': true, 'data': response.data['data']};
       }
-      return {'success': false, 'message': 'Gagal verifikasi'};
+      return {
+        'success': false,
+        'message': response.data['message'] ?? 'Gagal verifikasi',
+        'errors': response.data['errors'],
+      };
+    } on DioException catch (e) {
+      return {
+        'success': false,
+        'message': e.response?.data['message'] ?? e.message,
+        'errors': e.response?.data['errors'],
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> bulkVerifyDomba(List<int> ids) async {
+    try {
+      final response = await _apiService.dio.post(
+        '/domba/bulk-verify',
+        data: {'ids': ids},
+      );
+      if (response.data['success'] == true) {
+        return {
+          'success': true,
+          'data': response.data['data'],
+        };
+      }
+      return {
+        'success': false,
+        'message': response.data['message'] ?? 'Gagal verifikasi massal',
+      };
     } on DioException catch (e) {
       return {
         'success': false,
