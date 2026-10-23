@@ -15,11 +15,18 @@ class KekerabatanService {
         return {
           'success': true,
           'data': response.data['data'],
+          'meta': response.data['meta'],
         };
       }
-      return {'success': false, 'message': 'Gagal mengecek kekerabatan'};
+      return {
+        'success': false,
+        'message': response.data['message'] ?? 'Gagal mengecek kekerabatan',
+      };
     } on DioException catch (e) {
-      return {'success': false, 'message': e.message};
+      final errorMsg = (e.response?.data is Map && e.response?.data['message'] != null)
+          ? e.response?.data['message']
+          : (e.message ?? 'Terjadi kesalahan jaringan');
+      return {'success': false, 'message': errorMsg};
     }
   }
 

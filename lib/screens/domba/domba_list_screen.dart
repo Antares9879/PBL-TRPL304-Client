@@ -6,6 +6,7 @@ import '../../models/domba_model.dart';
 import '../../providers/domba_provider.dart';
 import '../../theme/app_theme.dart';
 import 'domba_detail_screen.dart';
+import 'tambah_domba_sheet.dart';
 
 class DombaListScreen extends ConsumerStatefulWidget {
   const DombaListScreen({super.key});
@@ -493,64 +494,6 @@ class _DombaListScreenState extends ConsumerState<DombaListScreen> {
   }
 
   void _showTambahModal(BuildContext context) {
-    final nameCtrl = TextEditingController();
-    final tagCtrl = TextEditingController();
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-          left: 24,
-          right: 24,
-          top: 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Tambah Domba Baru',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textDark),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Nama Domba',
-                hintText: 'Contoh: Laras',
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: tagCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Tag ID / RFID',
-                hintText: 'Contoh: RA-1025',
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Data domba berhasil disimpan')),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 48),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              child: const Text('Simpan Domba'),
-            ),
-            const SizedBox(height: 16),
-          ],
-        ),
-      ),
-    );
+    TambahDombaSheet.show(context);
   }
 }
