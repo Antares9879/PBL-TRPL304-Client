@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
+import '../core/access_control.dart';
 import 'domba/domba_list_screen.dart';
 import 'kekerabatan/pilih_analisis_screen.dart';
 import 'kekerabatan/cek_manual_screen.dart';
@@ -573,100 +574,105 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _buildBreedingTab(BuildContext context) {
+    final user = ref.watch(authProvider).user;
+    final userRole = user?.role;
+    final isAdmin = AccessControl.canAccessAdminMenu(userRole);
+
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Alert Banner Notifikasi Verifikasi
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEF9E7),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFFDECB2), width: 1.2),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFDECB2).withValues(alpha: 0.6),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.notifications_active_outlined,
-                      color: Color(0xFFB8820E),
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '3 entri baru menunggu verifikasi admin',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF5A3C08),
-                            fontSize: 12.5,
-                            height: 1.2,
-                          ),
-                        ),
-                        SizedBox(height: 3),
-                        Text(
-                          '2 cempe baru & 1 draf silsilah dari peternak',
-                          style: TextStyle(
-                            color: Color(0xFF876020),
-                            fontSize: 10.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => const VerifikasiEntriScreen()),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            // 1. Alert Banner Notifikasi Verifikasi (HANYA UNTUK ADMIN)
+            if (isAdmin)
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF9E7),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFFDECB2), width: 1.2),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF6D679),
-                        borderRadius: BorderRadius.circular(8),
+                        color: const Color(0xFFFDECB2).withValues(alpha: 0.6),
+                        shape: BoxShape.circle,
                       ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
+                      child: const Icon(
+                        Icons.notifications_active_outlined,
+                        color: Color(0xFFB8820E),
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Verifikasi',
+                            '3 entri baru menunggu verifikasi admin',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
-                              fontSize: 10.5,
-                              color: Color(0xFF4A3205),
+                              color: Color(0xFF5A3C08),
+                              fontSize: 12.5,
+                              height: 1.2,
                             ),
                           ),
-                          SizedBox(width: 2),
-                          Icon(
-                            Icons.chevron_right,
-                            size: 13,
-                            color: Color(0xFF4A3205),
+                          SizedBox(height: 3),
+                          Text(
+                            '2 cempe baru & 1 draf silsilah dari peternak',
+                            style: TextStyle(
+                              color: Color(0xFF876020),
+                              fontSize: 10.5,
+                            ),
                           ),
                         ],
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (context) => const VerifikasiEntriScreen()),
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF6D679),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Verifikasi',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10.5,
+                                color: Color(0xFF4A3205),
+                              ),
+                            ),
+                            SizedBox(width: 2),
+                            Icon(
+                              Icons.chevron_right,
+                              size: 13,
+                              color: Color(0xFF4A3205),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 18),
+            if (isAdmin) const SizedBox(height: 18),
 
             // 2. Header Section
             const Row(

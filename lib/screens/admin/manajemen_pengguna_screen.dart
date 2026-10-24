@@ -1,18 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../theme/app_theme.dart';
+import '../../core/access_control.dart';
+import '../../providers/auth_provider.dart';
+import '../../widgets/role_based_widget.dart';
 
-class ManajemenPenggunaScreen extends StatefulWidget {
+class ManajemenPenggunaScreen extends ConsumerStatefulWidget {
   const ManajemenPenggunaScreen({super.key});
 
   @override
-  State<ManajemenPenggunaScreen> createState() => _ManajemenPenggunaScreenState();
+  ConsumerState<ManajemenPenggunaScreen> createState() => _ManajemenPenggunaScreenState();
 }
 
-class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
+class _ManajemenPenggunaScreenState extends ConsumerState<ManajemenPenggunaScreen>
+    with AccessControlMixin {
+  @override
+  bool checkAccess(String? userRole) {
+    return AccessControl.canViewUsers(userRole);
+  }
+
+  @override
+  String getAccessDeniedMessage() {
+    return 'Halaman manajemen pengguna hanya dapat diakses oleh Admin.\n\nFitur ini digunakan untuk mengelola akun pengguna sistem, termasuk menambah, mengedit, dan menonaktifkan akun.';
+  }
+
   String _selectedFilter = 'Semua (4)';
 
   @override
   Widget build(BuildContext context) {
+    return buildWithAccessControl(() => _buildContent(context));
+  }
+
+  Widget _buildContent(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(

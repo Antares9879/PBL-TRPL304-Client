@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/domba_model.dart';
 import '../../services/domba_service.dart';
 import '../../theme/app_theme.dart';
+import '../../core/access_control.dart';
+import '../../providers/auth_provider.dart';
 
 /// Bottom sheet "Edit Data Domba" (Modul 1).
 ///
@@ -12,7 +15,7 @@ import '../../theme/app_theme.dart';
 /// `PUT /domba/{id}`
 /// Payload: tag_id, nama, jenis_kelamin, tanggal_lahir, ras, kandang,
 /// status, sire_id, dam_id, is_foundation_stock.
-class EditDombaSheet extends StatefulWidget {
+class EditDombaSheet extends ConsumerStatefulWidget {
   final DombaModel domba;
   final DombaModel? initialSire;
   final DombaModel? initialDam;
@@ -44,10 +47,10 @@ class EditDombaSheet extends StatefulWidget {
   }
 
   @override
-  State<EditDombaSheet> createState() => _EditDombaSheetState();
+  ConsumerState<EditDombaSheet> createState() => _EditDombaSheetState();
 }
 
-class _EditDombaSheetState extends State<EditDombaSheet> {
+class _EditDombaSheetState extends ConsumerState<EditDombaSheet> {
   static const Color _softGreen = Color(0xFFE8F1E6);
   static const Color _softGreenBorder = Color(0xFFCFE3CC);
   static const Color _accentGreen = Color(0xFF4F7A48);
@@ -214,8 +217,82 @@ class _EditDombaSheetState extends State<EditDombaSheet> {
     }
   }
 
+  Widget _buildAccessDenied() {
+    return Padding(
+      padding: const EdgeInsets.all(24.0),
+      child: Material(
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF5F5),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFFFCCCC), width: 2),
+                ),
+                child: const Icon(
+                  Icons.lock_outline,
+                  size: 48,
+                  color: Color(0xFFBA281C),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Akses Ditolak',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1B2C1A),
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Hanya Admin yang dapat mengedit data domba.\n\nPeternak hanya dapat menambah domba baru dengan status pending yang perlu diverifikasi admin.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Color(0xFF70806F),
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2C432B),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text('Tutup'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Check access control - only admin can edit
+    final user = ref.watch(authProvider).user;
+    final userRole = user?.role;
+    
+    if (!AccessControl.canEditDomba(userRole)) {
+      return _buildAccessDenied();
+    }
+
     final media = MediaQuery.of(context);
 
     return Padding(

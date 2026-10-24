@@ -1,17 +1,31 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/domba_model.dart';
 import '../../services/domba_service.dart';
 import '../../theme/app_theme.dart';
+import '../../core/access_control.dart';
+import '../../providers/auth_provider.dart';
+import '../../widgets/role_based_widget.dart';
 
-class VerifikasiEntriScreen extends StatefulWidget {
+class VerifikasiEntriScreen extends ConsumerStatefulWidget {
   const VerifikasiEntriScreen({super.key});
 
   @override
-  State<VerifikasiEntriScreen> createState() => _VerifikasiEntriScreenState();
+  ConsumerState<VerifikasiEntriScreen> createState() => _VerifikasiEntriScreenState();
 }
 
-class _VerifikasiEntriScreenState extends State<VerifikasiEntriScreen> {
+class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
+    with AccessControlMixin {
+  @override
+  bool checkAccess(String? userRole) {
+    return AccessControl.canVerifyDomba(userRole);
+  }
+
+  @override
+  String getAccessDeniedMessage() {
+    return 'Halaman verifikasi entri hanya dapat diakses oleh Admin.\n\nFitur ini digunakan untuk memverifikasi data domba yang diinput oleh peternak sebelum masuk ke database utama.';
+  }
   final DombaService _dombaService = DombaService();
 
   List<DombaModel> _allPending = [];
@@ -344,6 +358,10 @@ class _VerifikasiEntriScreenState extends State<VerifikasiEntriScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return buildWithAccessControl(() => _buildContent(context));
+  }
+
+  Widget _buildContent(BuildContext context) {
     final filtered = _filteredList;
     final totalCount = _allPending.length;
     final kelahiranCount = _countKelahiran;
