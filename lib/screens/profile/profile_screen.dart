@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/auth_provider.dart';
+import '../../core/access_control.dart';
 import '../admin/manajemen_pengguna_screen.dart';
 import '../admin/verifikasi_entri_screen.dart';
 import '../perkawinan/riwayat_perkawinan_screen.dart';
@@ -529,54 +530,55 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // Section: Menu Pengelolaan Sistem
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Menu Pengelolaan Sistem',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1B2C1A),
-                      ),
-                    ),
-                    Text(
-                      'TINDAKAN CEPAT',
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF4A5E48),
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                // Menu Items Card
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE5EDE5)),
-                  ),
-                  child: Column(
+                // Section: Menu Pengelolaan Sistem (HANYA UNTUK ADMIN)
+                if (isAdmin) ...[
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _buildAdminMenuItem(
-                        icon: Icons.assignment_turned_in_outlined,
-                        title: 'Verifikasi Entri Pending',
-                        badge: '5 antrean siap',
-                        badgeColor: const Color(0xFFFFECEB),
-                        badgeTextColor: const Color(0xFFBA281C),
-                        subtitle: 'Tinjau domba baru dari kelahiran & input...',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const VerifikasiEntriScreen()),
-                          );
-                        },
-                        showDivider: true,
+                      Text(
+                        'Menu Pengelolaan Sistem',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF1B2C1A),
+                        ),
+                      ),
+                      Text(
+                        'TINDAKAN CEPAT',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF4A5E48),
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Menu Items Card
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFE5EDE5)),
+                    ),
+                    child: Column(
+                      children: [
+                        _buildAdminMenuItem(
+                          icon: Icons.assignment_turned_in_outlined,
+                          title: 'Verifikasi Entri Pending',
+                          badge: '5 antrean siap',
+                          badgeColor: const Color(0xFFFFECEB),
+                          badgeTextColor: const Color(0xFFBA281C),
+                          subtitle: 'Tinjau domba baru dari kelahiran & input...',
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const VerifikasiEntriScreen()),
+                            );
+                          },
+                          showDivider: true,
                       ),
                       _buildAdminMenuItem(
                         icon: Icons.people_outline,
@@ -622,7 +624,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 24),
+                  const SizedBox(height: 24),
+                ],
 
                 // Section: Preferensi & Sistem
                 const Row(
