@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../../theme/app_theme.dart';
 import '../../models/domba_model.dart';
@@ -9,6 +9,7 @@ import '../../services/performa_service.dart';
 import '../../services/domba_service.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/pedigree_tree_widget.dart';
+import 'edit_domba_sheet.dart';
 
 class DombaDetailScreen extends StatefulWidget {
   final DombaModel? domba;
@@ -28,6 +29,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
   String? _errorPerforma;
   UserModel? _currentUser;
   bool _isLoadingUser = true;
+  DombaModel? _currentDomba;
   
   // Pedigree state
   PedigreeResponse? _pedigreeData;
@@ -39,6 +41,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _currentDomba = widget.domba;
     _loadUserData();
     _loadPerformaData();
     _loadPedigreeData();
@@ -57,14 +60,14 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
   bool get _isAdmin => _currentUser?.role.toLowerCase() == 'admin';
 
   Future<void> _loadPedigreeData() async {
-    if (widget.domba == null) return;
+    if (_currentDomba == null) return;
     setState(() {
       _isLoadingPedigree = true;
       _errorPedigree = null;
     });
 
     final res = await _dombaService.getPedigree(
-      widget.domba!.id,
+      _currentDomba!.id,
       arah: _pedigreeArah,
       kedalaman: _pedigreeKedalaman,
     );
@@ -85,13 +88,13 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
   }
 
   Future<void> _loadPerformaData() async {
-    if (widget.domba == null) return;
+    if (_currentDomba == null) return;
     setState(() {
       _isLoadingPerforma = true;
       _errorPerforma = null;
     });
 
-    final res = await _performaService.getRiwayatPerforma(widget.domba!.id);
+    final res = await _performaService.getRiwayatPerforma(_currentDomba!.id);
     if (mounted) {
       if (res['success'] == true) {
         setState(() {
@@ -128,12 +131,12 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final name = widget.domba?.nama ?? 'Tanpa Nama';
-    final tagId = widget.domba?.tagId ?? 'PENDING';
-    final gender = widget.domba?.jenisKelamin ?? 'Jantan';
-    final ras = widget.domba?.ras ?? 'Lokal';
+    final name = _currentDomba?.nama ?? 'Tanpa Nama';
+    final tagId = _currentDomba?.tagId ?? 'PENDING';
+    final gender = _currentDomba?.jenisKelamin ?? 'Jantan';
+    final ras = _currentDomba?.ras ?? 'Lokal';
     final isFemale = gender.toLowerCase() == 'betina';
-    final statusVerifikasi = widget.domba?.statusVerifikasi ?? 'pending';
+    final statusVerifikasi = _currentDomba?.statusVerifikasi ?? 'pending';
     final isVerified = statusVerifikasi.toLowerCase() == 'terverifikasi';
     
     return Scaffold(
@@ -161,25 +164,30 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
               _loadPedigreeData();
             },
           ),
-          if (_isAdmin && !_isLoadingUser)
+          if (_isAdmin && !_isLoadingUser) ...[
+            IconButton(
+              icon: const Icon(Icons.edit_outlined, color: AppTheme.textDark),
+              tooltip: 'Edit Data Domba',
+              onPressed: _showEditDombaSheet,
+            ),
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert, color: AppTheme.textDark),
               tooltip: 'Opsi Admin',
               onSelected: (value) {
-                if (value == 'change_status') {
-                  _showChangeStatusDialog();
+                if (value == 'edit_domba') {
+                  _showEditDombaSheet();
                 } else if (value == 'deactivate') {
                   _showDeactivateDialog();
                 }
               },
               itemBuilder: (context) => [
                 const PopupMenuItem(
-                  value: 'change_status',
+                  value: 'edit_domba',
                   child: Row(
                     children: [
-                      Icon(Icons.edit, size: 20),
+                      Icon(Icons.edit_outlined, size: 20, color: AppTheme.primaryDark),
                       SizedBox(width: 12),
-                      Text('Ubah Status Domba'),
+                      Text('Edit Data Domba'),
                     ],
                   ),
                 ),
@@ -195,6 +203,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                 ),
               ],
             ),
+          ],
           const SizedBox(width: 8),
         ],
       ),
@@ -242,7 +251,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                         children: [
                           CircleAvatar(
                             radius: 32,
-                            backgroundColor: AppTheme.tagGreen.withOpacity(0.4),
+                            backgroundColor: AppTheme.tagGreen.withValues(alpha: 0.4),
                             child: const Icon(Icons.pets, size: 32, color: AppTheme.primaryDark),
                           ),
                           Positioned(
@@ -279,7 +288,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                               ],
                             ),
                             const SizedBox(height: 4),
-                            Text('$tagId • $gender • Kandang: ${widget.domba?.kandang ?? "-"}', style: const TextStyle(fontSize: 13, color: AppTheme.textDark)),
+                            Text('$tagId • $gender • Kandang: ${_currentDomba?.kandang ?? "-"}', style: const TextStyle(fontSize: 13, color: AppTheme.textDark)),
                           ],
                         ),
                       ),
@@ -312,9 +321,9 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(color: Colors.white.withOpacity(0.8), borderRadius: BorderRadius.circular(16)),
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(16)),
                         child: Text(
-                          widget.domba?.status.replaceAll('_', ' ').toUpperCase() ?? 'AKTIF',
+                          _currentDomba?.status.replaceAll('_', ' ').toUpperCase() ?? 'AKTIF',
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textDark),
                         ),
                       ),
@@ -373,7 +382,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
           decoration: BoxDecoration(
             color: isSelected ? Colors.white : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
-            boxShadow: isSelected ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4)] : null,
+            boxShadow: isSelected ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4)] : null,
           ),
           child: Text(
             title,
@@ -390,8 +399,8 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
   }
 
   Widget _buildBiodataTab() {
-    final ageStr = _formatAge(widget.domba?.tanggalLahir);
-    final lahirStr = widget.domba?.tanggalLahir != null ? '${widget.domba!.tanggalLahir} ($ageStr)' : '-';
+    final ageStr = _formatAge(_currentDomba?.tanggalLahir);
+    final lahirStr = _currentDomba?.tanggalLahir != null ? '${_currentDomba!.tanggalLahir} ($ageStr)' : '-';
     final latestWeight = _riwayatPerforma.isNotEmpty ? '${_riwayatPerforma.first.berat} kg' : '-';
 
     return Column(
@@ -407,19 +416,30 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                 Text('Informasi Dasar', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               ],
             ),
-            Text('DB ID: #${widget.domba?.id ?? "-"}', style: const TextStyle(fontSize: 12, color: AppTheme.textGrey, fontWeight: FontWeight.bold)),
+            if (_isAdmin)
+              TextButton.icon(
+                onPressed: _showEditDombaSheet,
+                icon: const Icon(Icons.edit_outlined, size: 16),
+                label: const Text('Edit Data', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppTheme.primaryDark,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                ),
+              )
+            else
+              Text('DB ID: #${_currentDomba?.id ?? "-"}', style: const TextStyle(fontSize: 12, color: AppTheme.textGrey, fontWeight: FontWeight.bold)),
           ],
         ),
         const SizedBox(height: 16),
         _buildInfoRow('Tanggal Lahir', lahirStr),
         const Divider(color: AppTheme.tagGrey),
-        _buildInfoRow('Ras Ternak', widget.domba?.ras ?? '-'),
+        _buildInfoRow('Ras Ternak', _currentDomba?.ras ?? '-'),
         const Divider(color: AppTheme.tagGrey),
-        _buildInfoRow('Lokasi Kandang', widget.domba?.kandang ?? 'Belum ditentukan'),
+        _buildInfoRow('Lokasi Kandang', _currentDomba?.kandang ?? 'Belum ditentukan'),
         const Divider(color: AppTheme.tagGrey),
-        _buildInfoRow('Pejantan (Sire ID)', widget.domba?.sireId != null ? 'Sire #${widget.domba!.sireId}' : (widget.domba?.isFoundationStock == true ? 'Foundation Stock' : 'Belum tercatat')),
+        _buildInfoRow('Pejantan (Sire ID)', _currentDomba?.sireId != null ? 'Sire #${_currentDomba!.sireId}' : (_currentDomba?.isFoundationStock == true ? 'Foundation Stock' : 'Belum tercatat')),
         const Divider(color: AppTheme.tagGrey),
-        _buildInfoRow('Indukan (Dam ID)', widget.domba?.damId != null ? 'Dam #${widget.domba!.damId}' : (widget.domba?.isFoundationStock == true ? 'Foundation Stock' : 'Belum tercatat')),
+        _buildInfoRow('Indukan (Dam ID)', _currentDomba?.damId != null ? 'Dam #${_currentDomba!.damId}' : (_currentDomba?.isFoundationStock == true ? 'Foundation Stock' : 'Belum tercatat')),
         
         const SizedBox(height: 32),
         const Row(
@@ -720,7 +740,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
   }
 
   void _showTambahPerformaModal(BuildContext context) {
-    if (widget.domba == null) return;
+    if (_currentDomba == null) return;
     final beratCtrl = TextEditingController();
     final bcsCtrl = TextEditingController();
     final catatanCtrl = TextEditingController();
@@ -743,7 +763,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Input Timbangan: ${widget.domba!.nama}',
+              'Input Timbangan: ${_currentDomba!.nama}',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textDark),
             ),
             const SizedBox(height: 16),
@@ -854,126 +874,60 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
     );
   }
 
-  void _showChangeStatusDialog() {
-    if (widget.domba == null) return;
+  Future<void> _showEditDombaSheet() async {
+    if (_currentDomba == null) return;
 
-    final currentStatus = widget.domba!.status;
-    String? selectedStatus = currentStatus;
+    DombaModel? initialSire;
+    DombaModel? initialDam;
 
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Ubah Status Domba'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Domba: ${widget.domba!.nama} (${widget.domba!.tagId})',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              const Text('Pilih Status Baru:', style: TextStyle(fontSize: 12, color: AppTheme.textGrey)),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                value: selectedStatus,
-                decoration: const InputDecoration(
-                  labelText: 'Status',
-                  border: OutlineInputBorder(),
-                ),
-                items: const [
-                  DropdownMenuItem(value: 'aktif', child: Text('Aktif')),
-                  DropdownMenuItem(value: 'breeding_stock', child: Text('Breeding Stock')),
-                  DropdownMenuItem(value: 'non_aktif', child: Text('Non Aktif')),
-                ],
-                onChanged: (value) {
-                  setDialogState(() {
-                    selectedStatus = value;
-                  });
-                },
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.orange.shade50,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.orange.shade200),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.info_outline, size: 20, color: Colors.orange),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Perubahan status akan tercatat di audit log',
-                        style: TextStyle(fontSize: 11, color: Colors.orange),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              onPressed: selectedStatus == currentStatus
-                  ? null
-                  : () async {
-                      final navigator = Navigator.of(context);
-                      final scaffoldMessenger = ScaffoldMessenger.of(context);
-                      
-                      Navigator.pop(ctx);
-                      
-                      // Show loading
-                      showDialog(
-                        context: context,
-                        barrierDismissible: false,
-                        builder: (ctx) => const Center(child: CircularProgressIndicator()),
-                      );
+    final rootSire = _pedigreeData?.root.sire;
+    if (rootSire != null && rootSire.id == _currentDomba!.sireId) {
+      initialSire = DombaModel(
+        id: rootSire.id,
+        tagId: rootSire.tagId,
+        nama: rootSire.nama,
+        jenisKelamin: rootSire.jenisKelamin,
+        tanggalLahir: rootSire.tanggalLahir,
+        ras: rootSire.ras,
+        status: rootSire.status,
+        statusVerifikasi: rootSire.statusVerifikasi,
+        isFoundationStock: false,
+      );
+    }
 
-                      final result = await _dombaService.updateDomba(
-                        widget.domba!.id,
-                        {'status': selectedStatus},
-                      );
+    final rootDam = _pedigreeData?.root.dam;
+    if (rootDam != null && rootDam.id == _currentDomba!.damId) {
+      initialDam = DombaModel(
+        id: rootDam.id,
+        tagId: rootDam.tagId,
+        nama: rootDam.nama,
+        jenisKelamin: rootDam.jenisKelamin,
+        tanggalLahir: rootDam.tanggalLahir,
+        ras: rootDam.ras,
+        status: rootDam.status,
+        statusVerifikasi: rootDam.statusVerifikasi,
+        isFoundationStock: false,
+      );
+    }
 
-                      if (mounted) {
-                        navigator.pop(); // Close loading
-                        
-                        if (result['success'] == true) {
-                          scaffoldMessenger.showSnackBar(
-                            SnackBar(
-                              content: Text('Status domba berhasil diubah ke ${selectedStatus?.replaceAll('_', ' ').toUpperCase()}'),
-                              backgroundColor: Colors.green,
-                            ),
-                          );
-                          // Pop back to list
-                          navigator.pop(true);
-                        } else {
-                          scaffoldMessenger.showSnackBar(
-                            SnackBar(
-                              content: Text('Gagal mengubah status: ${result['message']}'),
-                              backgroundColor: Colors.red,
-                            ),
-                          );
-                        }
-                      }
-                    },
-              child: const Text('Simpan Perubahan'),
-            ),
-          ],
-        ),
-      ),
+    final updated = await EditDombaSheet.show(
+      context,
+      domba: _currentDomba!,
+      initialSire: initialSire,
+      initialDam: initialDam,
     );
+
+    if (updated != null && mounted) {
+      setState(() {
+        _currentDomba = updated;
+      });
+      _loadPedigreeData();
+      _loadPerformaData();
+    }
   }
 
   void _showDeactivateDialog() {
-    if (widget.domba == null) return;
+    if (_currentDomba == null) return;
 
     final alasanCtrl = TextEditingController();
 
@@ -991,13 +945,13 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            const Text(
               'Anda akan menonaktifkan domba:',
-              style: const TextStyle(fontSize: 12, color: AppTheme.textGrey),
+              style: TextStyle(fontSize: 12, color: AppTheme.textGrey),
             ),
             const SizedBox(height: 8),
             Text(
-              '${widget.domba!.nama} (${widget.domba!.tagId})',
+              '${_currentDomba!.nama} (${_currentDomba!.tagId})',
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
             const SizedBox(height: 16),
@@ -1095,7 +1049,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
 
               final alasan = alasanCtrl.text.trim();
               final result = await _dombaService.deactivateDomba(
-                widget.domba!.id,
+                _currentDomba!.id,
                 alasan: alasan.isNotEmpty ? alasan : null,
               );
 

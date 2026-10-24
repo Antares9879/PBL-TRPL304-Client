@@ -1,4 +1,4 @@
-﻿class DombaModel {
+class DombaModel {
   final int id;
   final String? tagId;
   final String? nama;
@@ -12,6 +12,7 @@
   final bool isFoundationStock;
   final int? sireId;
   final int? damId;
+  final String? createdAt;
 
   DombaModel({
     required this.id,
@@ -27,6 +28,7 @@
     required this.isFoundationStock,
     this.sireId,
     this.damId,
+    this.createdAt,
   });
 
   factory DombaModel.fromJson(Map<String, dynamic> json) {
@@ -44,6 +46,7 @@
       isFoundationStock: json['is_foundation_stock'] ?? false,
       sireId: json['sire_id'],
       damId: json['dam_id'],
+      createdAt: json['created_at']?.toString(),
     );
   }
 
@@ -62,6 +65,7 @@
       'is_foundation_stock': isFoundationStock,
       'sire_id': sireId,
       'dam_id': damId,
+      'created_at': createdAt,
     };
   }
 }
