@@ -115,6 +115,8 @@ Cursor bersifat **opaque** — client tidak boleh mengasumsikan format internaln
 | GET | `/domba/import/{job_id}/status` | Admin | Polling status job import |
 | GET | `/domba/import/{job_id}/errors` | Admin | Daftar baris yang gagal diimpor + alasan |
 
+**PUT /domba/{id}** menerima field yang dikenal saja dan minimal satu field yang dapat diubah. Field tidak dikenal atau payload kosong menghasilkan `422` dan tidak dicatat sebagai update sukses.
+
 **GET /domba** — query params: `cursor`, `limit`, `status` (aktif/breeding_stock/non_aktif), `status_verifikasi`, `jenis_kelamin`, `ras`, `search` (cocok ke `tag_id`/`nama`)
 
 **POST /domba** (oleh peternak)
@@ -325,6 +327,106 @@ Bila satu domba punya lebih dari satu entri pada tanggal yang sama (koreksi), pe
 ```
 > Anak dengan `kondisi: mati` tetap dicatat untuk keakuratan `jumlah_anak_per_kelahiran`, tapi tidak masuk populasi aktif (`status = non_aktif` otomatis).
 
+## 6. Modul 4 — Riwayat Perkawinan  *(pengganti Bagian 6 di `docs/kontrak-api-smart-breeding.md`)*
+
+| Method | Path | Role | Deskripsi |
+|---|---|---|---|
+| GET | `/perkawinan` | Admin, Peternak | Daftar record perkawinan (cursor pagination, `id ASC`) |
+| POST | `/perkawinan` | Admin, Peternak | Deklarasi perkawinan baru |
+| POST | `/perkawinan/{id}/laporkan-kelahiran` | Admin, Peternak | Lapor kelahiran (multi-anak), sekali per record |
+
+`{id}` wajib angka murni; selain itu atau tidak ada → 404. Tidak ada endpoint ubah/hapus: record perkawinan tidak bisa dihapus, dan laporan kelahiran **tidak bisa dikoreksi lewat API** (lihat Keterbatasan).
+
+### GET /perkawinan
+Query: `cursor`, `limit` (1–100, default 20), `sire_id`, `dam_id`, `sudah_melahirkan` (`true|false|1|0`). Parameter tidak valid → 422.
+Item: `id, sire_id, dam_id, blok_kandang, tanggal_kawin, tanggal_kelahiran, kondisi_induk, dilaporkan_oleh, created_at, updated_at`.
+
+### POST /perkawinan
+```json
+{ "sire_id": 12, "dam_id": 34, "tanggal_kawin": "2026-06-01", "blok_kandang": "Blok 2" }
+```
+| Field | Aturan |
+|---|---|
+| `sire_id` | wajib, ada, individu **jantan**, terverifikasi, **tidak non_aktif** |
+| `dam_id` | wajib, ada, individu **betina**, terverifikasi, **tidak non_aktif** |
+| `tanggal_kawin` | wajib `YYYY-MM-DD`, maksimal besok (toleransi zona waktu), tidak sebelum tanggal lahir kedua tetua (bila diketahui) |
+| `blok_kandang` | opsional, maks. 100 |
+
+`tanggal_kelahiran`, `kondisi_induk`, `dilaporkan_oleh` **tidak diterima** (diabaikan). `dilaporkan_oleh` baru terisi saat kelahiran dilaporkan; pembuat deklarasi tercatat di audit log (`create`).
+Perkawinan berulang pada tanggal berbeda sah. Deklarasi dengan `sire_id`+`dam_id`+`tanggal_kawin` yang sama persis → 409.
+
+| Status | Kondisi |
+|---|---|
+| 201 | tersimpan; `data` = item seperti di GET |
+| 401 | tanpa/tidak valid token |
+| 409 | perkawinan identik sudah tercatat ("Perkawinan yang sama sudah tercatat") |
+| 422 | validasi gagal (termasuk jenis kelamin salah, tetua pending/non_aktif, tanggal tidak wajar) |
+
+### POST /perkawinan/{id}/laporkan-kelahiran
+```json
+{
+  "tanggal_kelahiran": "2026-11-05",
+  "kondisi_induk": "baik",
+  "anak": [
+    { "jenis_kelamin": "jantan", "kondisi": "hidup", "bobot_lahir": 3.2 },
+    { "jenis_kelamin": "betina", "kondisi": "hidup", "bobot_lahir": 2.9, "tag_id": "LHR-002" },
+    { "jenis_kelamin": "jantan", "kondisi": "mati",  "bobot_lahir": null }
+  ]
+}
+```
+| Field | Aturan |
+|---|---|
+| `tanggal_kelahiran` | wajib `YYYY-MM-DD`, tidak sebelum `tanggal_kawin`, maksimal besok. **Tidak ada** jendela masa bunting |
+| `kondisi_induk` | wajib: `baik` \| `cukup` \| `lemah` |
+| `anak` | wajib, 1–8 item (batas 8 = asumsi tim) |
+| `anak[].jenis_kelamin` | wajib: `jantan` \| `betina` |
+| `anak[].kondisi` | wajib: `hidup` \| `mati` |
+| `anak[].bobot_lahir` | opsional, kg, 0,5–10, maks. 2 desimal (asumsi tim) |
+| `anak[].tag_id` | opsional, maks. 50, tidak boleh kembar dalam payload (tak peka huruf besar/kecil); **dilarang** untuk anak `mati` |
+
+Atribut lain (`sire_id`, `dam_id`, `status`, `status_verifikasi`, `sumber_entri`, `riwayat_perkawinan_id`, `dicatat_oleh`, `dilaporkan_oleh`) **tidak diterima dari request**.
+
+**Semua dalam satu transaksi (all-or-nothing)** dengan baris perkawinan dikunci. Efeknya:
+- baris perkawinan: `tanggal_kelahiran`, `kondisi_induk`, `dilaporkan_oleh` (dari token) terisi;
+- satu baris `domba` per anak (hidup **dan** mati): `sire_id`/`dam_id`/`riwayat_perkawinan_id` dari perkawinan, `sumber_entri = kelahiran_tercatat`, `tanggal_lahir = tanggal_kelahiran`, `kandang` = kandang induk, `ras` = ras tetua bila sama, `Cross` bila keduanya terisi dan berbeda, kosong bila salah satu tidak diketahui;
+- anak **hidup**: `status = aktif`, `status_verifikasi = pending`, `tag_id` NULL kecuali dikirim — admin melengkapi `tag_id` lewat `POST /domba/{id}/verify`;
+- anak **mati**: `status = non_aktif`, `status_verifikasi = terverifikasi` (tidak masuk antrean verifikasi), tetap dihitung dalam jumlah anak per kelahiran (Modul 7);
+- satu entri `performa_domba` per anak yang `bobot_lahir`-nya ada (`tanggal_catat` = tanggal lahir, `client_uuid` NULL, `dicatat_oleh` dari token);
+- audit log `laporkan_kelahiran` (sukses di dalam transaksi; kegagalan karena `tag_id` bentrok dicatat dengan `result = failed`).
+
+```json
+// Response 201 — urutan sama dengan array `anak` di request
+{ "success": true, "data": { "anak_tercatat": [
+  { "id": 601, "tag_id": null,       "jenis_kelamin": "jantan", "kondisi": "hidup", "status": "aktif",     "status_verifikasi": "pending",       "bobot_lahir": 3.2 },
+  { "id": 602, "tag_id": "LHR-002",  "jenis_kelamin": "betina", "kondisi": "hidup", "status": "aktif",     "status_verifikasi": "pending",       "bobot_lahir": 2.9 },
+  { "id": 603, "tag_id": null,       "jenis_kelamin": "jantan", "kondisi": "mati",  "status": "non_aktif", "status_verifikasi": "terverifikasi", "bobot_lahir": null }
+] } }
+```
+```json
+// Response 409 — tag_id bentrok dengan domba lain; SELURUH laporan dibatalkan, tidak ada yang tersimpan
+{ "success": false, "message": "tag_id sudah digunakan", "errors": { "anak.2.tag_id": ["tag_id sudah digunakan"] } }
+```
+
+| Status | Kondisi |
+|---|---|
+| 201 | seluruh anak tersimpan |
+| 401 | tanpa/tidak valid token |
+| 404 | perkawinan tidak ada atau `{id}` bukan angka murni |
+| 409 | kelahiran sudah dilaporkan ("Kelahiran sudah dilaporkan"), atau `tag_id` anak bentrok (rollback total) |
+| 422 | validasi gagal; `tanggal_kelahiran` sebelum `tanggal_kawin`; `tag_id` kembar dalam payload / pada anak mati |
+
+> Dampak ke Modul 7: laporan kelahiran **tidak** memicu recompute (anak baru pending/mati bukan kandidat). Rata-rata jumlah anak induk/pejantan berubah pada recompute skor performa terjadwal berikutnya (harian 02:00 WIB).
+> Keterbatasan: laporan hanya bisa dikirim sekali per perkawinan dan belum ada endpoint koreksi; pengiriman ulang setelah sukses (mis. respons hilang di jaringan) dijawab 409, bukan replay.
+
+Tambahan untuk Bagian 11 (Referensi Error):
+
+| `message` | Kode | Konteks |
+|---|---|---|
+| "Kelahiran sudah dilaporkan" | 409 | Laporan kelahiran kedua pada perkawinan yang sama |
+| "Perkawinan yang sama sudah tercatat" | 409 | Deklarasi identik (sire, dam, tanggal_kawin) |
+| "tag_id sudah digunakan" | 409 | (sudah ada) kini juga untuk `anak[].tag_id` pada laporan kelahiran |
+| "Data bertabrakan dengan data yang sudah ada" | 409 | Pelanggaran unique lain yang tidak ditangani spesifik |
+
 ---
 
 ## 7. Modul 7 — Kekerabatan & Rekomendasi
@@ -454,26 +556,66 @@ Normalisasi = **persentil per jenis kelamin** di antara individu yang punya trai
 
 ---
 
-## 9. Modul 8 — Manajemen Pengguna
+## 9. Modul 8 — Manajemen Pengguna  *(pengganti Bagian 9 di `docs/kontrak-api-smart-breeding.md`)*
+
+Semua endpoint **Admin saja** kecuali `POST /auth/change-password`. `{id}` wajib angka murni (selain itu / tidak ada → 404).
+Tidak ada `DELETE`: akun hanya **dinonaktifkan** (`status = non_aktif`). Reaktivasi lewat `PUT status = aktif`.
 
 | Method | Path | Role | Deskripsi |
 |---|---|---|---|
-| GET | `/users` | Admin | Daftar pengguna (cursor pagination, filter role/status) |
-| POST | `/users` | Admin | Tambah pengguna baru |
-| PUT | `/users/{id}` | Admin | Edit pengguna (termasuk `kandang_tugas`) |
+| GET | `/users` | Admin | Daftar pengguna (cursor pagination, `id ASC`) |
+| POST | `/users` | Admin | Buat akun (selalu `aktif`) |
+| PUT | `/users/{id}` | Admin | Ubah nama, email, role, kandang_tugas, status |
+| POST | `/users/{id}/reset-password` | Admin | Tetapkan password baru untuk akun LAIN |
+| POST | `/auth/change-password` | Admin, Peternak | Ganti password akun sendiri |
 
-**GET /users** — query params: `cursor`, `limit`, `role`, `status`, `search`
+### Item pengguna
+`id, nama, email, role, kandang_tugas, status (aktif|non_aktif), jumlah_entri, rincian_entri, created_at`. Password/hash tidak pernah dikirim.
+`rincian_entri` = `{performa, domba_dibuat, perkawinan, kelahiran_dilaporkan}`; `jumlah_entri` = jumlahnya (**nilai turunan**, bukan kolom).
+Definisi (ASUMSI TIM): `performa` = entri performa manual (ber-`client_uuid`) milik pengguna; `domba_dibuat`/`perkawinan` = aksi `create` sukses di audit log;
+`kelahiran_dilaporkan` = perkawinan yang kelahirannya dilaporkan pengguna. **Bukan metrik kinerja**: impor CSV, data simulasi, dan bobot lahir otomatis tidak terhitung;
+bergantung pada retensi audit log.
 
+### GET /users
+Query: `cursor`, `limit` (1–100, default 20), `role` (`admin|peternak`), `status` (`aktif|non_aktif`), `search` (nama/email, `%`/`_` dianggap huruf biasa, maks. 100). Tidak valid → 422.
+
+### POST /users
 ```json
-{
-  "success": true,
-  "data": [
-    { "id": 5, "nama": "Budi Santoso", "email": "...", "role": "peternak", "kandang_tugas": "Kandang A, Kandang B", "jumlah_entri": 142 }
-  ],
-  "meta": { "next_cursor": "...", "has_more": true }
-}
+{ "nama": "Budi", "email": "budi@x.test", "role": "peternak", "kandang_tugas": "Kandang A", "password": "Rahasia123" }
 ```
-> `jumlah_entri` adalah nilai turunan (agregat dari data yang dicatat pengguna terkait), bukan kolom tersimpan.
+`nama` ≤150, `email` ≤150 (di-trim & huruf kecil, unik), `role` enum, `kandang_tugas` ≤255 opsional, `password` min. 8 karakter, ada huruf dan angka, maks. 72 **byte**.
+`status` di payload diabaikan. Respons 201 = item pengguna.
+
+### PUT /users/{id}
+Hanya kolom yang diubah (`nama, email, role, kandang_tugas, status`). Field tak dikenal (termasuk `password`, `id`, `jumlah_entri`) dan payload kosong → 422;
+**klien tidak boleh mengirim balik objek respons utuh**. Nilai yang sama dengan sekarang bukan perubahan (200, tanpa audit).
+Perubahan role berlaku seketika (role dibaca dari DB tiap request). Menonaktifkan akun mencabut **semua** token akun itu.
+Aturan: admin tidak boleh menonaktifkan/menurunkan role **dirinya sendiri** (422 pada `status`/`role`); perubahan yang meninggalkan nol admin aktif → 409.
+
+### POST /users/{id}/reset-password
+`{ "password": "Baru12345" }`. Tidak boleh untuk akun sendiri (422). Mencabut semua token akun target. Respons 200 `{ "message": ... }`.
+
+### POST /auth/change-password
+`{ "password_lama": "...", "password_baru": "..." }`. Password lama salah → 422 (`password_lama`); baru harus berbeda dari lama. Token lain dicabut, token yang dipakai tetap hidup.
+Dibatasi 5 percobaan/menit (429).
+
+### Akun non_aktif (berlaku ke Auth, Bagian 2)
+- `POST /auth/login`: password benar tetapi akun nonaktif → **403 "Akun dinonaktifkan"**; password salah tetap 401 "Kredensial tidak valid".
+- Token milik akun nonaktif di endpoint terautentikasi mana pun → **401 "Akun dinonaktifkan"** (klien: perlakukan sebagai sesi berakhir → logout).
+- Respons `POST /auth/login` dan `GET /auth/me` **tidak berubah** (`id, nama, email, role, kandang_tugas`).
+
+| Status | Kondisi |
+|---|---|
+| 200/201 | sukses |
+| 401 | tanpa/tidak valid token; akun nonaktif |
+| 403 | peternak di endpoint admin; login akun nonaktif |
+| 404 | `{id}` bukan angka murni atau tidak ada |
+| 409 | "Harus tersisa minimal satu admin aktif" |
+| 422 | validasi gagal; email ganda; mengubah akun sendiri (status/role); reset password sendiri; payload kosong/field tak dikenal |
+| 429 | batas laju (login, change-password) |
+
+Tambahan Bagian 11 (Referensi Error): "Akun dinonaktifkan" (403 login / 401 token), "Harus tersisa minimal satu admin aktif" (409), "Email sudah digunakan." (422, `errors.email`).
+Tambahan Bagian 2: endpoint `POST /auth/change-password` dan semantik 401/403 akun nonaktif di atas.
 
 ## 10. Audit Log (Bagian 16, dokumen keamanan)
 
