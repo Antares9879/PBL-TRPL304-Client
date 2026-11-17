@@ -242,13 +242,7 @@ class _CekManualScreenState extends State<CekManualScreen> {
               const SizedBox(height: 32),
               _buildResultBox(),
               const SizedBox(height: 24),
-              const Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Validasi Pohon Silsilah Terpisah', style: TextStyle(fontWeight: FontWeight.bold)),
-                  Text('Modul 02', style: TextStyle(fontSize: 12, color: AppTheme.textGrey)),
-                ],
-              ),
+              const Text('Validasi Pohon Silsilah Terpisah', style: TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
               if (_selectedSire != null)
                 _buildPedigreeLinkCard(

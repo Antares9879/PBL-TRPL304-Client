@@ -1,4 +1,4 @@
-﻿import 'dart:io' show Platform;
+import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -43,6 +43,9 @@ class ApiService {
     }
   }
 
+  /// Callback global ketika token tidak valid atau akun dinonaktifkan (401).
+  static VoidCallback? onUnauthorized;
+
   late Dio _dio;
 
   ApiService() {
@@ -83,6 +86,18 @@ class ApiService {
           options.headers['Authorization'] = 'Bearer $token';
         }
         return handler.next(options);
+      },
+      onError: (error, handler) async {
+        final statusCode = error.response?.statusCode;
+        final path = error.requestOptions.path;
+        if (statusCode == 401 && !path.contains('/auth/login')) {
+          final prefs = await SharedPreferences.getInstance();
+          if (prefs.containsKey('auth_token')) {
+            await prefs.remove('auth_token');
+            onUnauthorized?.call();
+          }
+        }
+        return handler.next(error);
       },
     ));
   }

@@ -119,10 +119,15 @@ class OfflineSyncService {
     for (var p in perkawinanList) {
       batch.insert('perkawinan_cache', {
         'id': p['id'],
-        'pejantan_id': p['pejantan_id'],
-        'induk_id': p['induk_id'],
+        'pejantan_id': p['sire_id'] ?? p['pejantan_id'] ?? 0,
+        'induk_id': p['dam_id'] ?? p['induk_id'] ?? 0,
         'tanggal_kawin': p['tanggal_kawin'],
-        'status': p['status'],
+        'status': p['tanggal_kelahiran'] != null
+            ? 'sudah_melahirkan'
+            : (p['status'] ?? 'belum_melahirkan'),
+        'petugas_id': p['dilaporkan_oleh'] ?? p['petugas_id'] ?? 0,
+        'created_at': p['created_at'],
+        'updated_at': p['updated_at'],
         'raw_json': jsonEncode(p),
       });
     }

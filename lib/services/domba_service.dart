@@ -199,12 +199,17 @@ class DombaService {
       return {
         'success': false,
         'message': response.data['message'] ?? 'Gagal mengupdate data',
+        'errors': response.data['errors'],
       };
     } on DioException catch (e) {
       debugPrint('[DombaService] Update error: ${e.response?.data}');
+      final resData = e.response?.data;
       return {
         'success': false,
-        'message': e.response?.data['message'] ?? e.message,
+        'message': (resData is Map && resData['message'] != null)
+            ? resData['message'].toString()
+            : (e.message ?? 'Gagal mengupdate data'),
+        'errors': resData is Map ? resData['errors'] : null,
       };
     }
   }
@@ -260,6 +265,109 @@ class DombaService {
       return {
         'success': false,
         'message': e.response?.data['message'] ?? e.message,
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> importDombaCsv({
+    String? filePath,
+    Uint8List? bytes,
+    required String fileName,
+  }) async {
+    try {
+      final MultipartFile multipartFile;
+      if (bytes != null && (kIsWeb || filePath == null || filePath.isEmpty)) {
+        multipartFile = MultipartFile.fromBytes(bytes, filename: fileName);
+      } else if (filePath != null && filePath.isNotEmpty) {
+        multipartFile = await MultipartFile.fromFile(filePath, filename: fileName);
+      } else {
+        return {
+          'success': false,
+          'message': 'File CSV tidak dapat dibaca.',
+        };
+      }
+
+      final formData = FormData.fromMap({'file': multipartFile});
+      final response = await _apiService.dio.post(
+        '/domba/import',
+        data: formData,
+        options: Options(contentType: 'multipart/form-data'),
+      );
+
+      if (response.data is Map && response.data['success'] == true) {
+        return {
+          'success': true,
+          'data': response.data['data'],
+        };
+      }
+      return {
+        'success': false,
+        'message': (response.data is Map ? response.data['message'] : null)
+                ?.toString() ??
+            'Gagal mengunggah file CSV',
+        'errors': response.data is Map ? response.data['errors'] : null,
+      };
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      return {
+        'success': false,
+        'message': (data is Map && data['message'] != null)
+            ? data['message'].toString()
+            : (e.message ?? 'Terjadi kesalahan saat mengunggah CSV'),
+        'errors': data is Map ? data['errors'] : null,
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> getImportStatus(String jobId) async {
+    try {
+      final response = await _apiService.dio.get('/domba/import/$jobId/status');
+      if (response.data is Map && response.data['success'] == true) {
+        return {
+          'success': true,
+          'data': response.data['data'],
+        };
+      }
+      return {
+        'success': false,
+        'message': (response.data is Map ? response.data['message'] : null)
+                ?.toString() ??
+            'Gagal memeriksa status import',
+      };
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      return {
+        'success': false,
+        'message': (data is Map && data['message'] != null)
+            ? data['message'].toString()
+            : (e.message ?? 'Gagal memeriksa status import'),
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> getImportErrors(String jobId) async {
+    try {
+      final response = await _apiService.dio.get('/domba/import/$jobId/errors');
+      if (response.data is Map && response.data['success'] == true) {
+        return {
+          'success': true,
+          'data': response.data['data'],
+          'meta': response.data['meta'],
+        };
+      }
+      return {
+        'success': false,
+        'message': (response.data is Map ? response.data['message'] : null)
+                ?.toString() ??
+            'Gagal mengambil daftar error import',
+      };
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      return {
+        'success': false,
+        'message': (data is Map && data['message'] != null)
+            ? data['message'].toString()
+            : (e.message ?? 'Gagal mengambil daftar error import'),
       };
     }
   }

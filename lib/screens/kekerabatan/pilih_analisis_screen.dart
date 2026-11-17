@@ -47,7 +47,7 @@ class PilihAnalisisScreen extends StatelessWidget {
                 color: AppTheme.tagGreen,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Text('MODUL 07 • ANALISIS PEMULIAAN', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.primaryDark)),
+              child: const Text('ANALISIS PEMULIAAN', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.primaryDark)),
             ),
             const SizedBox(height: 16),
             const Text('Pilih Mode Analisis', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, fontFamily: 'Georgia', color: AppTheme.textDark)),
