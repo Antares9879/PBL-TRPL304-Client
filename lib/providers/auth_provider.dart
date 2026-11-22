@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../models/user_model.dart';
+import '../services/api_service.dart';
 import '../services/auth_service.dart';
 
 final authServiceProvider = Provider((ref) => AuthService());
@@ -39,7 +40,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
   final AuthService _authService;
 
   AuthNotifier(this._authService) : super(AuthState(isLoading: true)) {
+    ApiService.onUnauthorized = handleSessionExpired;
     checkAuth();
+  }
+
+  void handleSessionExpired() {
+    if (state.user != null) {
+      state = AuthState(
+        isLoading: false,
+        user: null,
+        error: 'Sesi berakhir atau akun dinonaktifkan. Silakan masuk kembali.',
+      );
+    }
   }
 
   Future<void> checkAuth() async {

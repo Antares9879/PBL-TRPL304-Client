@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/access_control.dart';
 import '../../models/domba_model.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/domba_provider.dart';
 import '../../theme/app_theme.dart';
 import 'domba_detail_screen.dart';
+import 'domba_import_sheet.dart';
 import 'tambah_domba_sheet.dart';
 
 class DombaListScreen extends ConsumerStatefulWidget {
@@ -71,6 +74,8 @@ class _DombaListScreenState extends ConsumerState<DombaListScreen> {
   @override
   Widget build(BuildContext context) {
     final dombaState = ref.watch(dombaListProvider);
+    final userRole = ref.watch(authProvider).user?.role;
+    final canImport = AccessControl.canImportDomba(userRole);
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
@@ -87,12 +92,9 @@ class _DombaListScreenState extends ConsumerState<DombaListScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('MODUL 01', style: TextStyle(color: AppTheme.primaryDark, fontWeight: FontWeight.bold, fontSize: 10, letterSpacing: 1.2)),
-                          Text('Data domba', style: TextStyle(fontFamily: 'Georgia', fontSize: 24, fontWeight: FontWeight.bold, color: AppTheme.textDark)),
-                        ],
+                      const Text(
+                        'Data domba',
+                        style: TextStyle(fontFamily: 'Georgia', fontSize: 24, fontWeight: FontWeight.bold, color: AppTheme.textDark),
                       ),
                       IconButton(
                         tooltip: 'Muat ulang data',
@@ -172,25 +174,27 @@ class _DombaListScreenState extends ConsumerState<DombaListScreen> {
                       ),
                       Row(
                         children: [
-                          GestureDetector(
-                            onTap: () => _showImportModal(context),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: AppTheme.primaryDark.withOpacity(0.1)),
-                              ),
-                              child: const Row(
-                                children: [
-                                  Icon(Icons.download_outlined, size: 16, color: AppTheme.textDark),
-                                  SizedBox(width: 4),
-                                  Text('Import\nCSV', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
-                                ],
+                          if (canImport) ...[
+                            GestureDetector(
+                              onTap: () => _showImportModal(context),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: AppTheme.primaryDark.withOpacity(0.1)),
+                                ),
+                                child: const Row(
+                                  children: [
+                                    Icon(Icons.download_outlined, size: 16, color: AppTheme.textDark),
+                                    SizedBox(width: 4),
+                                    Text('Import\nCSV', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
+                            const SizedBox(width: 8),
+                          ],
                           GestureDetector(
                             onTap: () => _showTambahModal(context),
                             child: Container(
@@ -452,45 +456,7 @@ class _DombaListScreenState extends ConsumerState<DombaListScreen> {
   }
 
   void _showImportModal(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => Container(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Import Data Domba (CSV)',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textDark),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Pilih file CSV berformat standar untuk mengimpor data domba secara massal ke database.',
-              style: TextStyle(fontSize: 13, color: AppTheme.textGrey),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: () {
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Fitur Import CSV akan segera hadir')),
-                );
-              },
-              icon: const Icon(Icons.file_upload_outlined),
-              label: const Text('Pilih File CSV'),
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 48),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    DombaImportSheet.show(context);
   }
 
   void _showTambahModal(BuildContext context) {

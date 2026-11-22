@@ -1,9 +1,16 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../providers/auth_provider.dart';
 import '../../core/access_control.dart';
+import '../../providers/auth_provider.dart';
+import '../../services/auth_service.dart';
+import '../../services/dashboard_service.dart';
+import '../../services/offline_sync_service.dart';
+import '../../theme/app_theme.dart';
+import '../admin/audit_log_screen.dart';
 import '../admin/manajemen_pengguna_screen.dart';
 import '../admin/verifikasi_entri_screen.dart';
+import '../domba/domba_import_sheet.dart';
 import '../perkawinan/riwayat_perkawinan_screen.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -14,17 +21,74 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  final DashboardService _dashboardService = DashboardService();
   bool _offlineSyncEnabled = true;
+  bool _isSyncing = false;
+  int? _pendingVerifikasi;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPendingCount();
+  }
+
+  Future<void> _loadPendingCount() async {
+    final res = await _dashboardService.getSummary();
+    if (!mounted) return;
+    if (res['success'] == true && res['data'] is DashboardSummary) {
+      setState(() {
+        _pendingVerifikasi = (res['data'] as DashboardSummary).pendingVerifikasi;
+      });
+    }
+  }
+
+  Future<void> _syncNow() async {
+    setState(() => _isSyncing = true);
+    await OfflineSyncService().processQueue();
+    if (!mounted) return;
+    setState(() => _isSyncing = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Sinkronisasi antrean offline selesai diperiksa.'),
+        backgroundColor: AppTheme.primaryDark,
+      ),
+    );
+  }
+
+  Future<void> _openChangePasswordSheet() async {
+    final changed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => const _ChangePasswordSheet(),
+    );
+
+    if (changed == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Password berhasil diubah. Token sesi lain telah dicabut.'),
+          backgroundColor: AppTheme.primaryDark,
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     final user = authState.user;
 
-    final userName = user?.nama ?? 'Ayu Rahma';
-    final userEmail = user?.email ?? 'admin@rahayuagro.id';
-    final userRole = user?.role ?? 'admin';
-    final isAdmin = userRole.toLowerCase() == 'admin';
+    final userName = user?.nama ?? 'Pengguna';
+    final userEmail = user?.email ?? '-';
+    final userRole = user?.role ?? 'peternak';
+    final isAdmin = AccessControl.canAccessAdminMenu(userRole);
+    final userIdLabel = user != null ? 'USR-${user.id.toString().padLeft(3, '0')}' : '-';
+    final kandangLabel = (user?.kandangTugas != null && user!.kandangTugas!.isNotEmpty)
+        ? user.kandangTugas!
+        : 'Semua Kandang';
 
     return SafeArea(
       child: LayoutBuilder(
@@ -92,13 +156,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                         const SizedBox(width: 8),
                         Container(
-                          width: 36,
-                          height: 36,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF263C26),
+                          width: 38,
+                          height: 38,
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
                             shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0xFFDDE6DD)),
                           ),
-                          child: const Icon(Icons.person, color: Colors.white, size: 20),
+                          child: Image.asset(
+                            'assets/images/app_logo_mark.png',
+                            fit: BoxFit.contain,
+                          ),
                         ),
                       ],
                     ),
@@ -266,8 +335,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.tune, color: Color(0xFF465645), size: 20),
-                            onPressed: () {},
+                            tooltip: 'Ganti Password',
+                            icon: const Icon(Icons.lock_reset, color: Color(0xFF465645), size: 20),
+                            onPressed: _openChangePasswordSheet,
                           ),
                         ],
                       ),
@@ -278,37 +348,36 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           color: const Color(0xFFF2F7F2),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Row(
+                        child: Row(
                           children: [
-                            Icon(Icons.badge_outlined, size: 15, color: Color(0xFF486146)),
-                            SizedBox(width: 6),
-                            Text(
+                            const Icon(Icons.badge_outlined, size: 15, color: Color(0xFF486146)),
+                            const SizedBox(width: 6),
+                            const Text(
                               'ID: ',
                               style: TextStyle(fontSize: 11, color: Color(0xFF6B7A6A)),
                             ),
                             Text(
-                              'ADM-001',
-                              style: TextStyle(
+                              userIdLabel,
+                              style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
                                 color: Color(0xFF1B2C1A),
                               ),
                             ),
-                            Spacer(),
-                            Text('•', style: TextStyle(color: Color(0xFFA5B4A4))),
-                            Spacer(),
-                            Icon(Icons.calendar_today_outlined, size: 14, color: Color(0xFF486146)),
-                            SizedBox(width: 6),
-                            Text(
-                              'Terdaftar: ',
-                              style: TextStyle(fontSize: 11, color: Color(0xFF6B7A6A)),
-                            ),
-                            Text(
-                              'Ags 2023',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF1B2C1A),
+                            const Spacer(),
+                            const Text('•', style: TextStyle(color: Color(0xFFA5B4A4))),
+                            const Spacer(),
+                            const Icon(Icons.cottage_outlined, size: 14, color: Color(0xFF486146)),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                kandangLabel,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF1B2C1A),
+                                ),
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],
@@ -392,20 +461,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFC7E2C6),
+                              color: isAdmin ? const Color(0xFFC7E2C6) : const Color(0xFFEFF4EF),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.circle, size: 6, color: Color(0xFF2E4B2B)),
-                                SizedBox(width: 4),
+                                if (isAdmin) ...[
+                                  const Icon(Icons.circle, size: 6, color: Color(0xFF2E4B2B)),
+                                  const SizedBox(width: 4),
+                                ],
                                 Text(
-                                  'Peran Aktif Saat Ini',
+                                  isAdmin ? 'Peran Aktif Saat Ini' : 'Khusus Admin',
                                   style: TextStyle(
                                     fontSize: 9.5,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF2E4B2B),
+                                    color: isAdmin ? const Color(0xFF2E4B2B) : const Color(0xFF657564),
                                   ),
                                 ),
                               ],
@@ -501,14 +572,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEFF4EF),
+                              color: !isAdmin ? const Color(0xFFC7E2C6) : const Color(0xFFEFF4EF),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Text(
-                              'Tersedia untuk\nStaf',
+                            child: Text(
+                              !isAdmin ? 'Peran Aktif\nSaat Ini' : 'Tersedia untuk\nStaf',
                               style: TextStyle(
                                 fontSize: 9,
-                                color: Color(0xFF657564),
+                                fontWeight: !isAdmin ? FontWeight.bold : FontWeight.normal,
+                                color: !isAdmin ? const Color(0xFF2E4B2B) : const Color(0xFF657564),
                                 height: 1.15,
                               ),
                               textAlign: TextAlign.center,
@@ -568,60 +640,71 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         _buildAdminMenuItem(
                           icon: Icons.assignment_turned_in_outlined,
                           title: 'Verifikasi Entri Pending',
-                          badge: '5 antrean siap',
+                          badge: _pendingVerifikasi != null ? '$_pendingVerifikasi antrean' : 'Antrean',
                           badgeColor: const Color(0xFFFFECEB),
                           badgeTextColor: const Color(0xFFBA281C),
-                          subtitle: 'Tinjau domba baru dari kelahiran & input...',
-                          onTap: () {
-                            Navigator.push(
+                          subtitle: 'Tinjau domba baru dari kelahiran & input peternak',
+                          onTap: () async {
+                            await Navigator.push(
                               context,
                               MaterialPageRoute(builder: (context) => const VerifikasiEntriScreen()),
                             );
+                            _loadPendingCount();
                           },
                           showDivider: true,
-                      ),
-                      _buildAdminMenuItem(
-                        icon: Icons.people_outline,
-                        title: 'Manajemen Pengguna',
-                        badge: '4 akun',
-                        badgeColor: const Color(0xFFDCEDDC),
-                        badgeTextColor: const Color(0xFF284826),
-                        subtitle: 'Atur peran dan akses tim peternakan',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const ManajemenPenggunaScreen()),
-                          );
-                        },
-                        showDivider: true,
-                      ),
-                      _buildAdminMenuItem(
-                        icon: Icons.description_outlined,
-                        title: 'Bulk Import Data',
-                        badge: 'CSV / Excel',
-                        badgeColor: const Color(0xFFEFF5EF),
-                        badgeTextColor: const Color(0xFF4C5E4B),
-                        subtitle: 'Sudah diunggah • 324 data terimpor...',
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Menu Bulk Import siap digunakan')),
-                          );
-                        },
-                        showDivider: true,
-                      ),
-                      _buildAdminMenuItem(
-                        icon: Icons.transit_enterexit,
-                        title: 'Riwayat Perkawinan (Modul 04)',
-                        subtitle: 'Log perkawinan aktif & arsip kelahiran',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const RiwayatPerkawinanScreen()),
-                          );
-                        },
-                        showDivider: false,
-                      ),
-                    ],
+                        ),
+                        _buildAdminMenuItem(
+                          icon: Icons.people_outline,
+                          title: 'Manajemen Pengguna',
+                          subtitle: 'Atur peran, reset password, dan status tim',
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const ManajemenPenggunaScreen()),
+                            );
+                          },
+                          showDivider: true,
+                        ),
+                        _buildAdminMenuItem(
+                          icon: Icons.description_outlined,
+                          title: 'Bulk Import Data',
+                          badge: 'CSV',
+                          badgeColor: const Color(0xFFEFF5EF),
+                          badgeTextColor: const Color(0xFF4C5E4B),
+                          subtitle: 'Unggah CSV populasi & pantau status impor async',
+                          onTap: () {
+                            DombaImportSheet.show(context);
+                          },
+                          showDivider: true,
+                        ),
+                        _buildAdminMenuItem(
+                          icon: Icons.history_edu,
+                          title: 'Audit Log Aktivitas',
+                          badge: 'Admin',
+                          badgeColor: const Color(0xFFE8F1E8),
+                          badgeTextColor: const Color(0xFF284826),
+                          subtitle: 'Jejak aktivitas create, update, verify, dan deactivate',
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const AuditLogScreen()),
+                            );
+                          },
+                          showDivider: true,
+                        ),
+                        _buildAdminMenuItem(
+                          icon: Icons.transit_enterexit,
+                          title: 'Riwayat Perkawinan',
+                          subtitle: 'Log perkawinan aktif & arsip kelahiran',
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const RiwayatPerkawinanScreen()),
+                            );
+                          },
+                          showDivider: false,
+                        ),
+                      ],
                   ),
                 ),
                   const SizedBox(height: 24),
@@ -661,6 +744,53 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   child: Column(
                     children: [
+                      InkWell(
+                        onTap: _openChangePasswordSheet,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF5EF),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Icon(
+                                  Icons.lock_outline,
+                                  color: Color(0xFF385237),
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Ganti Password Akun',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13.5,
+                                        color: Color(0xFF1B2C1A),
+                                      ),
+                                    ),
+                                    SizedBox(height: 2),
+                                    Text(
+                                      'Ubah kata sandi akun yang sedang aktif',
+                                      style: TextStyle(fontSize: 11, color: Color(0xFF70806F)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(Icons.chevron_right, color: Color(0xFF9FB09E), size: 20),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const Divider(height: 1, color: Color(0xFFEAF1EA)),
+                      const SizedBox(height: 12),
                       Row(
                         children: [
                           Container(
@@ -694,6 +824,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   style: TextStyle(fontSize: 11, color: Color(0xFF70806F)),
                                 ),
                               ],
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _isSyncing ? null : _syncNow,
+                            child: Text(
+                              _isSyncing ? 'Sync...' : 'Sync',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.primaryDark,
+                              ),
                             ),
                           ),
                           Switch(
@@ -880,6 +1021,250 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             color: Color(0xFFEAF1EA),
           ),
       ],
+    );
+  }
+}
+
+class _ChangePasswordSheet extends StatefulWidget {
+  const _ChangePasswordSheet();
+
+  @override
+  State<_ChangePasswordSheet> createState() => _ChangePasswordSheetState();
+}
+
+class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _authService = AuthService();
+
+  final _oldCtrl = TextEditingController();
+  final _newCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+
+  bool _obscureOld = true;
+  bool _obscureNew = true;
+  bool _obscureConfirm = true;
+  bool _isSubmitting = false;
+  String? _serverError;
+  Map<String, dynamic>? _fieldErrors;
+
+  @override
+  void dispose() {
+    _oldCtrl.dispose();
+    _newCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isSubmitting = true;
+      _serverError = null;
+      _fieldErrors = null;
+    });
+
+    final res = await _authService.changePassword(
+      passwordLama: _oldCtrl.text,
+      passwordBaru: _newCtrl.text,
+    );
+
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    if (res['success'] == true) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() {
+        _serverError = res['message']?.toString() ?? 'Gagal mengubah password.';
+        if (res['errors'] is Map) {
+          _fieldErrors = Map<String, dynamic>.from(res['errors']);
+        }
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD5DBD4),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Ganti Password Akun',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.textDark,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              const Text(
+                'Password baru minimal 8 karakter, mengandung huruf & angka, dan berbeda dari password lama.',
+                style: TextStyle(fontSize: 12, color: AppTheme.textGrey),
+              ),
+              const SizedBox(height: 16),
+              if (_serverError != null) ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF2F2),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.red.shade200),
+                  ),
+                  child: Text(
+                    _serverError!,
+                    style: TextStyle(fontSize: 12, color: Colors.red.shade900),
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+              TextFormField(
+                controller: _oldCtrl,
+                obscureText: _obscureOld,
+                decoration: InputDecoration(
+                  labelText: 'Password Lama *',
+                  prefixIcon: const Icon(Icons.lock_clock_outlined, size: 18),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscureOld ? Icons.visibility_off : Icons.visibility,
+                      size: 18,
+                    ),
+                    onPressed: () => setState(() => _obscureOld = !_obscureOld),
+                  ),
+                  errorText: _fieldErrors?['password_lama'] is List
+                      ? (_fieldErrors!['password_lama'] as List).first.toString()
+                      : null,
+                ),
+                validator: (val) {
+                  if (val == null || val.isEmpty) {
+                    return 'Password lama wajib diisi';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _newCtrl,
+                obscureText: _obscureNew,
+                decoration: InputDecoration(
+                  labelText: 'Password Baru *',
+                  prefixIcon: const Icon(Icons.lock_outline, size: 18),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscureNew ? Icons.visibility_off : Icons.visibility,
+                      size: 18,
+                    ),
+                    onPressed: () => setState(() => _obscureNew = !_obscureNew),
+                  ),
+                  errorText: _fieldErrors?['password_baru'] is List
+                      ? (_fieldErrors!['password_baru'] as List).first.toString()
+                      : null,
+                ),
+                validator: (val) {
+                  final v = val ?? '';
+                  if (v.isEmpty) return 'Password baru wajib diisi';
+                  if (v.length < 8) return 'Password minimal 8 karakter';
+                  if (utf8.encode(v).length > 72) {
+                    return 'Password maksimal 72 byte';
+                  }
+                  if (!RegExp(r'[A-Za-z]').hasMatch(v) ||
+                      !RegExp(r'[0-9]').hasMatch(v)) {
+                    return 'Password harus mengandung huruf dan angka';
+                  }
+                  if (v == _oldCtrl.text) {
+                    return 'Password baru harus berbeda dari password lama';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _confirmCtrl,
+                obscureText: _obscureConfirm,
+                decoration: InputDecoration(
+                  labelText: 'Konfirmasi Password Baru *',
+                  prefixIcon: const Icon(Icons.lock_person_outlined, size: 18),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscureConfirm ? Icons.visibility_off : Icons.visibility,
+                      size: 18,
+                    ),
+                    onPressed: () =>
+                        setState(() => _obscureConfirm = !_obscureConfirm),
+                  ),
+                ),
+                validator: (val) {
+                  if (val != _newCtrl.text) {
+                    return 'Konfirmasi password tidak cocok';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF283D27),
+                    minimumSize: const Size(double.infinity, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: _isSubmitting ? null : _submit,
+                  child: _isSubmitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          'Simpan Password Baru',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

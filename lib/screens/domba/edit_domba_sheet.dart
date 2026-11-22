@@ -163,18 +163,44 @@ class _EditDombaSheetState extends ConsumerState<EditDombaSheet> {
       _serverError = null;
     });
 
-    final payload = <String, dynamic>{
-      'tag_id': _tagCtrl.text.trim(),
-      'nama': _namaCtrl.text.trim(),
-      'jenis_kelamin': _jenisKelamin,
-      'status': _status,
-      'is_foundation_stock': _isFoundationStock,
-      if (_tanggalLahir != null) 'tanggal_lahir': _isoDate(_tanggalLahir!),
-      if (_ras != null) 'ras': _ras,
-      if (_kandangCtrl.text.trim().isNotEmpty) 'kandang': _kandangCtrl.text.trim(),
-      'sire_id': _isFoundationStock ? null : _sire?.id,
-      'dam_id': _isFoundationStock ? null : _dam?.id,
-    };
+    final orig = widget.domba;
+    final newTag = _tagCtrl.text.trim();
+    final newNama = _namaCtrl.text.trim();
+    final newKandang = _kandangCtrl.text.trim();
+    final newTanggal = _tanggalLahir != null ? _isoDate(_tanggalLahir!) : null;
+    final newSireId = _isFoundationStock ? null : _sire?.id;
+    final newDamId = _isFoundationStock ? null : _dam?.id;
+
+    final payload = <String, dynamic>{};
+    if (newTag != (orig.tagId ?? '').trim()) payload['tag_id'] = newTag;
+    if (newNama != (orig.nama ?? '').trim()) payload['nama'] = newNama;
+    if (_jenisKelamin != orig.jenisKelamin.toLowerCase()) {
+      payload['jenis_kelamin'] = _jenisKelamin;
+    }
+    if (_status != orig.status) payload['status'] = _status;
+    if (_isFoundationStock != orig.isFoundationStock) {
+      payload['is_foundation_stock'] = _isFoundationStock;
+    }
+    if (newTanggal != null && newTanggal != orig.tanggalLahir) {
+      payload['tanggal_lahir'] = newTanggal;
+    }
+    if (_ras != null && _ras != orig.ras) {
+      payload['ras'] = _ras;
+    }
+    if (newKandang != (orig.kandang ?? '').trim()) {
+      payload['kandang'] = newKandang.isEmpty ? null : newKandang;
+    }
+    if (newSireId != orig.sireId) payload['sire_id'] = newSireId;
+    if (newDamId != orig.damId) payload['dam_id'] = newDamId;
+
+    if (payload.isEmpty) {
+      setState(() => _submitting = false);
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tidak ada perubahan data untuk disimpan.')),
+      );
+      return;
+    }
 
     final result = await _dombaService.updateDomba(widget.domba.id, payload);
 

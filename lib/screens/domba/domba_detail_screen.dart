@@ -401,7 +401,8 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
   Widget _buildBiodataTab() {
     final ageStr = _formatAge(_currentDomba?.tanggalLahir);
     final lahirStr = _currentDomba?.tanggalLahir != null ? '${_currentDomba!.tanggalLahir} ($ageStr)' : '-';
-    final latestWeight = _riwayatPerforma.isNotEmpty ? '${_riwayatPerforma.first.berat} kg' : '-';
+    final latestBeratEntry = _riwayatPerforma.where((p) => p.berat != null).firstOrNull;
+    final latestWeight = latestBeratEntry != null ? '${latestBeratEntry.berat} kg' : '-';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -702,11 +703,21 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
           ],
         ),
         const SizedBox(height: 16),
-        ..._riwayatPerforma.map((p) => _buildHistoriRecord(
-          p.tanggalCatat,
-          'Bobot: ${p.berat} kg',
-          'BCS: ${p.bcsScore ?? "-"} • ${p.catatanKesehatan ?? "Kondisi normal"}',
-        )),
+        ..._riwayatPerforma.map((p) {
+          final titleParts = <String>[
+            if (p.berat != null) 'Bobot: ${p.berat} kg',
+            if (p.bcsScore != null) 'BCS: ${p.bcsScore}',
+          ];
+          final title = titleParts.isNotEmpty ? titleParts.join(' • ') : 'Catatan Kesehatan';
+          final subtitle = p.catatanKesehatan?.isNotEmpty == true
+              ? p.catatanKesehatan!
+              : (p.bcsScore != null ? 'Skor kondisi tubuh ${p.bcsScore}/5' : 'Kondisi normal');
+          return _buildHistoriRecord(
+            p.tanggalCatat,
+            title,
+            subtitle,
+          );
+        }),
       ],
     );
   }
@@ -744,6 +755,11 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
     final beratCtrl = TextEditingController();
     final bcsCtrl = TextEditingController();
     final catatanCtrl = TextEditingController();
+    DateTime selectedDate = DateTime.now();
+    bool isSubmitting = false;
+
+    String isoDate(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
     showModalBottomSheet(
       context: context,
@@ -751,124 +767,183 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-          left: 24,
-          right: 24,
-          top: 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Input Timbangan: ${_currentDomba!.nama}',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textDark),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: beratCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Berat Badan (kg) *',
-                hintText: 'Contoh: 35.5',
-                prefixIcon: Icon(Icons.scale),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: bcsCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'BCS Score (1.0 - 5.0)',
-                hintText: 'Contoh: 3.5',
-                prefixIcon: Icon(Icons.grade_outlined),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: catatanCtrl,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Catatan Kesehatan',
-                hintText: 'Contoh: Sehat, nafsu makan bagus',
-                prefixIcon: Icon(Icons.notes),
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: () async {
-                // Validasi: berat wajib diisi
-                final beratText = beratCtrl.text.trim();
-                if (beratText.isEmpty) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    const SnackBar(content: Text('Berat badan wajib diisi'))
-                  );
-                  return;
-                }
-
-                // Parse dan validasi berat
-                final berat = double.tryParse(beratText);
-                if (berat == null || berat < 0.5 || berat > 200) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    const SnackBar(content: Text('Berat harus berupa angka antara 0.5 - 200 kg'))
-                  );
-                  return;
-                }
-
-                // Parse BCS jika diisi
-                double? bcs;
-                final bcsText = bcsCtrl.text.trim();
-                if (bcsText.isNotEmpty) {
-                  bcs = double.tryParse(bcsText);
-                  if (bcs == null || bcs < 1.0 || bcs > 5.0) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      const SnackBar(content: Text('BCS Score harus antara 1.0 - 5.0'))
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+            left: 24,
+            right: 24,
+            top: 24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Input Performa: ${_currentDomba!.nama}',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textDark),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Isi minimal salah satu dari Berat Badan, BCS Score, atau Catatan Kesehatan.',
+                  style: TextStyle(fontSize: 11.5, color: AppTheme.textGrey),
+                ),
+                const SizedBox(height: 16),
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () async {
+                    final now = DateTime.now();
+                    final birth = _currentDomba?.tanggalLahir != null
+                        ? DateTime.tryParse(_currentDomba!.tanggalLahir!)
+                        : null;
+                    final firstDate = birth ?? DateTime(2015);
+                    final lastDate = now.add(const Duration(days: 1));
+                    final initial = selectedDate.isBefore(firstDate) ? firstDate : selectedDate;
+                    final picked = await showDatePicker(
+                      context: ctx,
+                      initialDate: initial.isAfter(lastDate) ? now : initial,
+                      firstDate: firstDate,
+                      lastDate: lastDate,
                     );
-                    return;
-                  }
-                }
+                    if (picked != null) {
+                      setModalState(() => selectedDate = picked);
+                    }
+                  },
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Tanggal Catat *',
+                      prefixIcon: Icon(Icons.calendar_today),
+                    ),
+                    child: Text(isoDate(selectedDate)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: beratCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'Berat Badan (kg)',
+                    hintText: 'Contoh: 35.5 (0,5 - 200)',
+                    prefixIcon: Icon(Icons.scale),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: bcsCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'BCS Score (1.0 - 5.0)',
+                    hintText: 'Contoh: 3.5',
+                    prefixIcon: Icon(Icons.grade_outlined),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: catatanCtrl,
+                  maxLines: 2,
+                  maxLength: 2000,
+                  decoration: const InputDecoration(
+                    labelText: 'Catatan Kesehatan',
+                    hintText: 'Contoh: Sehat, nafsu makan bagus',
+                    prefixIcon: Icon(Icons.notes),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                ElevatedButton(
+                  onPressed: isSubmitting
+                      ? null
+                      : () async {
+                          final beratText = beratCtrl.text.trim().replaceAll(',', '.');
+                          final bcsText = bcsCtrl.text.trim().replaceAll(',', '.');
+                          final catatanText = catatanCtrl.text.trim();
 
-                Navigator.pop(ctx);
+                          if (beratText.isEmpty && bcsText.isEmpty && catatanText.isEmpty) {
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              const SnackBar(
+                                content: Text('Isi minimal salah satu: Berat Badan, BCS Score, atau Catatan Kesehatan.'),
+                              ),
+                            );
+                            return;
+                          }
 
-                // Generate UUID untuk idempotency
-                const uuid = Uuid();
-                final clientUuid = uuid.v4();
+                          double? berat;
+                          if (beratText.isNotEmpty) {
+                            berat = double.tryParse(beratText);
+                            if (berat == null || berat < 0.5 || berat > 200) {
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                const SnackBar(content: Text('Berat harus berupa angka antara 0.5 - 200 kg')),
+                              );
+                              return;
+                            }
+                            berat = double.parse(berat.toStringAsFixed(2));
+                          }
 
-                final nowStr = DateTime.now().toIso8601String().substring(0, 10);
-                
-                // Build request data
-                final Map<String, dynamic> requestData = {
-                  'client_uuid': clientUuid,
-                  'domba_id': widget.domba!.id,
-                  'tanggal_catat': nowStr,
-                  'berat': berat,
-                };
+                          double? bcs;
+                          if (bcsText.isNotEmpty) {
+                            bcs = double.tryParse(bcsText);
+                            if (bcs == null || bcs < 1.0 || bcs > 5.0) {
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                const SnackBar(content: Text('BCS Score harus antara 1.0 - 5.0')),
+                              );
+                              return;
+                            }
+                            bcs = double.parse(bcs.toStringAsFixed(1));
+                          }
 
-                if (bcs != null) requestData['bcs_score'] = bcs;
-                
-                final catatanText = catatanCtrl.text.trim();
-                if (catatanText.isNotEmpty) requestData['catatan_kesehatan'] = catatanText;
+                          setModalState(() => isSubmitting = true);
 
-                final res = await _performaService.tambahPerforma(requestData);
+                          const uuid = Uuid();
+                          final clientUuid = uuid.v4();
 
-                if (mounted) {
-                  if (res['success'] == true) {
-                    ScaffoldMessenger.of(mounted ? context : ctx).showSnackBar(const SnackBar(content: Text('Data timbangan tersimpan ke database!')));
-                    _loadPerformaData();
-                  } else {
-                    ScaffoldMessenger.of(mounted ? context : ctx).showSnackBar(SnackBar(content: Text('Gagal menyimpan: ${res['message']}')));
-                  }
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 48),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              child: const Text('Simpan ke Database'),
+                          final Map<String, dynamic> requestData = {
+                            'client_uuid': clientUuid,
+                            'domba_id': widget.domba!.id,
+                            'tanggal_catat': isoDate(selectedDate),
+                            'berat': ?berat,
+                            'bcs_score': ?bcs,
+                            if (catatanText.isNotEmpty) 'catatan_kesehatan': catatanText,
+                          };
+
+                          final res = await _performaService.tambahPerforma(requestData);
+
+                          if (!ctx.mounted) return;
+                          Navigator.pop(ctx);
+
+                          if (mounted) {
+                            if (res['success'] == true) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    res['is_offline'] == true
+                                        ? res['message'].toString()
+                                        : 'Data performa tersimpan ke database!',
+                                  ),
+                                ),
+                              );
+                              _loadPerformaData();
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Gagal menyimpan: ${res['message']}')),
+                              );
+                            }
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 48),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: isSubmitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text('Simpan ke Database'),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

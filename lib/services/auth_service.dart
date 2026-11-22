@@ -64,6 +64,50 @@ class AuthService {
     }
   }
 
+  Future<Map<String, dynamic>> changePassword({
+    required String passwordLama,
+    required String passwordBaru,
+  }) async {
+    try {
+      final response = await _apiService.dio.post(
+        '/auth/change-password',
+        data: {
+          'password_lama': passwordLama,
+          'password_baru': passwordBaru,
+        },
+      );
+      if (response.data is Map && response.data['success'] == true) {
+        return {
+          'success': true,
+          'message': response.data['message']?.toString() ?? 'Password berhasil diubah.',
+        };
+      }
+      return {
+        'success': false,
+        'message': (response.data is Map ? response.data['message'] : null)?.toString() ??
+            'Gagal mengubah password.',
+        'errors': response.data is Map ? response.data['errors'] : null,
+      };
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      final statusCode = e.response?.statusCode;
+      String message = e.message ?? 'Terjadi kesalahan jaringan';
+      Map<String, dynamic>? errors;
+      if (data is Map) {
+        if (data['message'] != null) message = data['message'].toString();
+        if (data['errors'] is Map) errors = Map<String, dynamic>.from(data['errors']);
+      } else if (statusCode == 429) {
+        message = 'Terlalu banyak percobaan, silakan coba lagi nanti.';
+      }
+      return {
+        'success': false,
+        'message': message,
+        'errors': errors,
+        'status_code': statusCode,
+      };
+    }
+  }
+
   Future<void> logout() async {
     try {
       await _apiService.dio.post('/auth/logout');

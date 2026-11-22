@@ -539,7 +539,7 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                       const SizedBox(width: 10),
                       Expanded(
                         child: _buildStatCard(
-                          'DARI MODUL 04',
+                          'DARI KELAHIRAN',
                           '$kelahiranCount',
                           'Log Kawin',
                         ),
@@ -749,7 +749,7 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                         SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            'Integrasi Otomatis: Semua cempe yang disetujui akan langsung aktif pada Direktori Domba dan siap masuk kalkulasi koefisien inbreeding Modul 07.',
+                            'Integrasi Otomatis: Semua cempe yang disetujui akan langsung aktif pada Direktori Domba dan siap masuk kalkulasi koefisien inbreeding.',
                             style: TextStyle(
                               fontSize: 11,
                               color: Color(0xFF284826),
@@ -994,7 +994,7 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        isKelahiran ? 'Kelahiran Tercatat • Modul 04' : 'Input Peternak Manual',
+                        isKelahiran ? 'Kelahiran Tercatat' : 'Input Peternak Manual',
                         style: const TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.bold,
@@ -1208,7 +1208,7 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                         const SizedBox(width: 4),
                         Text(
                           isKelahiran
-                              ? 'Silsilah Terkunci Otomatis (Modul 04)'
+                              ? 'Silsilah Terkunci Otomatis'
                               : (item.isFoundationStock
                                   ? 'Foundation Stock (Ternak Luar)'
                                   : 'Konfirmasi Silsilah Manual'),
