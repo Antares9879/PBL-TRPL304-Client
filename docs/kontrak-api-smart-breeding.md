@@ -85,19 +85,62 @@ Cursor bersifat **opaque** — client tidak boleh mengasumsikan format internaln
 
 | Method | Path | Role | Deskripsi |
 |---|---|---|---|
-| POST | `/auth/login` | Publik | Login, mengembalikan token Sanctum |
-| POST | `/auth/logout` | Admin, Peternak | Mencabut token aktif |
+| POST | `/auth/login` | Publik | Login, mengembalikan token Sanctum beserta waktu kedaluwarsanya |
+| POST | `/auth/logout` | Admin, Peternak | Mencabut token yang sedang dipakai |
 | GET | `/auth/me` | Admin, Peternak | Data pengguna yang sedang login (termasuk `role`) |
-
-**POST /auth/login**
+| POST | `/auth/change-password` | Admin, Peternak | Ganti password sendiri (lihat Bagian 9) |
+ 
+### POST /auth/login
 ```json
 // Request
 { "email": "...", "password": "..." }
 // Response 200
-{ "success": true, "data": { "token": "...", "user": { "id": 1, "nama": "...", "role": "admin" } } }
-// Response 401 jika kredensial salah
+{
+  "success": true,
+  "data": {
+    "token": "1|abc...",
+    "expires_at": "2026-12-22T09:15:00+00:00",
+    "user": { "id": 1, "nama": "...", "email": "...", "role": "admin", "kandang_tugas": null }
+  }
+}
 ```
-
+ 
+| Field `data` | Arti |
+|---|---|
+| `token` | Token Bearer; kirim di header `Authorization: Bearer <token>` |
+| `expires_at` | Waktu kedaluwarsa token, ISO 8601 (zona UTC, `+00:00`). Sama dengan waktu login + masa berlaku role |
+| `user` | `id, nama, email, role, kandang_tugas` (tidak berubah) |
+ 
+| Status | Kondisi |
+|---|---|
+| 200 | sukses |
+| 401 | kredensial salah ("Kredensial tidak valid") |
+| 403 | password benar tetapi akun non_aktif ("Akun dinonaktifkan") |
+| 422 | email/password tidak diisi atau format salah |
+| 429 | batas laju login terlampaui |
+ 
+### Masa berlaku token
+ 
+| Role | Masa berlaku | Keterangan |
+|---|---|---|
+| `peternak` | 30 hari | tetap sejak login |
+| `admin` | 7 hari | tetap sejak login |
+ 
+- **Fixed, bukan sliding:** memakai token tidak memperpanjang `expires_at`. Setelah lewat, klien wajib login ulang.
+- Nilai ini bisa diubah lewat konfigurasi server dan hanya berlaku untuk token yang diterbitkan setelah perubahan; klien **jangan** menanam angka hari, gunakan `expires_at` dari respons login.
+- Batas atas global 30 hari sejak token dibuat juga berlaku untuk semua token (termasuk token terbitan sebelum fitur ini, yang tidak punya `expires_at`).
+- Baris token kedaluwarsa dihapus dari database oleh job terjadwal (>24 jam setelah kedaluwarsa). Bagi klien, token kedaluwarsa dan token tidak dikenal sama-sama 401.
+### Perilaku klien yang diwajibkan
+- Simpan `token` dan `expires_at` di penyimpanan aman.
+- Saat aplikasi dibuka, panggil `GET /auth/me`. Bila **401** → anggap sesi berakhir, arahkan ke login.
+- Respons **401** dipakai untuk tiga kasus: tanpa token / token tidak valid, token kedaluwarsa, dan akun dinonaktifkan ("Akun dinonaktifkan"). Ketiganya diperlakukan sama: sesi berakhir.
+- **Antrean sinkronisasi lokal (Modul 3) tidak boleh dihapus saat 401.** Tahan antrean, login ulang, lalu lanjutkan sinkron; `client_uuid` mencegah duplikasi.
+### POST /auth/logout
+Mencabut token yang dipakai. Respons 200 `{ "success": true, "data": { "message": "Logout berhasil" } }`. 401 bila token tidak valid atau kedaluwarsa.
+ 
+### GET /auth/me
+Respons 200: `{ "success": true, "data": { "id", "nama", "email", "role", "kandang_tugas" } }`. 401 bila token tidak valid, kedaluwarsa, atau akun dinonaktifkan. Dipakai klien sebagai pemeriksaan sesi saat aplikasi dibuka.
+ 
 ---
 
 ## 3. Modul 1 — Manajemen Data Domba
