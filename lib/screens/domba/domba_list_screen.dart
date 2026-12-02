@@ -188,7 +188,7 @@ class _DombaListScreenState extends ConsumerState<DombaListScreen> {
                                   children: [
                                     Icon(Icons.download_outlined, size: 16, color: AppTheme.textDark),
                                     SizedBox(width: 4),
-                                    Text('Import\nCSV', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+                                    Text('Import\nData', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
                                   ],
                                 ),
                               ),

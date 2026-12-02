@@ -486,7 +486,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                       const SizedBox(height: 12),
                       const Text(
-                        'Kelola data penuh, verifikasi silsilah baru, bulk import CSV, dan manajemen tim/pengguna.',
+                        'Kelola data penuh, verifikasi silsilah baru, bulk import XLSX/CSV, dan manajemen tim/pengguna.',
                         style: TextStyle(
                           fontSize: 11.5,
                           color: Color(0xFF556654),
@@ -668,10 +668,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         _buildAdminMenuItem(
                           icon: Icons.description_outlined,
                           title: 'Bulk Import Data',
-                          badge: 'CSV',
+                          badge: 'XLSX/CSV',
                           badgeColor: const Color(0xFFEFF5EF),
                           badgeTextColor: const Color(0xFF4C5E4B),
-                          subtitle: 'Unggah CSV populasi & pantau status impor async',
+                          subtitle: 'Unggah XLSX/CSV populasi & pantau status impor',
                           onTap: () {
                             DombaImportSheet.show(context);
                           },
