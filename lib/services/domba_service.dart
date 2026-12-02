@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 
@@ -269,7 +271,61 @@ class DombaService {
     }
   }
 
-  Future<Map<String, dynamic>> importDombaCsv({
+  /// Mengunduh template impor resmi (XLSX) dari server.
+  Future<Map<String, dynamic>> downloadImportTemplate() async {
+    try {
+      final response = await _apiService.dio.get<List<int>>(
+        '/domba/import/template',
+        options: Options(responseType: ResponseType.bytes),
+      );
+
+      final rawBytes = response.data;
+      if (response.statusCode == 200 &&
+          rawBytes != null &&
+          rawBytes.isNotEmpty) {
+        final fileName = _extractFileNameFromDisposition(
+              response.headers.value('content-disposition'),
+            ) ??
+            'template-import-domba.xlsx';
+        return {
+          'success': true,
+          'bytes': Uint8List.fromList(rawBytes),
+          'fileName': fileName,
+          'status_code': response.statusCode,
+        };
+      }
+
+      return {
+        'success': false,
+        'message': 'Template impor kosong atau tidak valid dari server.',
+        'status_code': response.statusCode,
+      };
+    } on DioException catch (e) {
+      final parsed = _extractErrorFromBytesOrMap(
+        e.response?.data,
+        statusCode: e.response?.statusCode,
+        defaultMessage: _friendlyNetworkMessage(
+          e,
+          fallback: 'Gagal mengunduh template impor dari server.',
+        ),
+      );
+      return {
+        'success': false,
+        'message': parsed['message'],
+        'errors': parsed['errors'],
+        'status_code': e.response?.statusCode,
+      };
+    } catch (_) {
+      return {
+        'success': false,
+        'message': 'Terjadi kesalahan saat mengunduh template impor.',
+        'status_code': null,
+      };
+    }
+  }
+
+  /// Mengunggah file XLSX atau CSV untuk proses impor massal domba (async job).
+  Future<Map<String, dynamic>> importDombaFile({
     String? filePath,
     Uint8List? bytes,
     required String fileName,
@@ -278,12 +334,16 @@ class DombaService {
       final MultipartFile multipartFile;
       if (bytes != null && (kIsWeb || filePath == null || filePath.isEmpty)) {
         multipartFile = MultipartFile.fromBytes(bytes, filename: fileName);
-      } else if (filePath != null && filePath.isNotEmpty) {
+      } else if (!kIsWeb && filePath != null && filePath.isNotEmpty) {
         multipartFile = await MultipartFile.fromFile(filePath, filename: fileName);
+      } else if (bytes != null) {
+        multipartFile = MultipartFile.fromBytes(bytes, filename: fileName);
       } else {
         return {
           'success': false,
-          'message': 'File CSV tidak dapat dibaca.',
+          'message': 'File tidak dapat dibaca untuk diunggah.',
+          'errors': null,
+          'status_code': null,
         };
       }
 
@@ -291,84 +351,262 @@ class DombaService {
       final response = await _apiService.dio.post(
         '/domba/import',
         data: formData,
-        options: Options(contentType: 'multipart/form-data'),
       );
 
-      if (response.data is Map && response.data['success'] == true) {
+      final body = response.data;
+      if (body is Map && body['success'] == true) {
         return {
           'success': true,
-          'data': response.data['data'],
+          'data': body['data'],
+          'message': body['message'],
+          'status_code': response.statusCode,
         };
       }
+
+      final parsed = _extractErrorFromBytesOrMap(
+        body,
+        statusCode: response.statusCode,
+        defaultMessage: 'Gagal memulai proses impor data domba.',
+      );
       return {
         'success': false,
-        'message': (response.data is Map ? response.data['message'] : null)
-                ?.toString() ??
-            'Gagal mengunggah file CSV',
-        'errors': response.data is Map ? response.data['errors'] : null,
+        'message': parsed['message'],
+        'errors': parsed['errors'],
+        'status_code': response.statusCode,
       };
     } on DioException catch (e) {
-      final data = e.response?.data;
+      final parsed = _extractErrorFromBytesOrMap(
+        e.response?.data,
+        statusCode: e.response?.statusCode,
+        defaultMessage: _friendlyNetworkMessage(
+          e,
+          fallback: 'Gagal mengunggah file impor ke server.',
+        ),
+      );
       return {
         'success': false,
-        'message': (data is Map && data['message'] != null)
-            ? data['message'].toString()
-            : (e.message ?? 'Terjadi kesalahan saat mengunggah CSV'),
-        'errors': data is Map ? data['errors'] : null,
+        'message': parsed['message'],
+        'errors': parsed['errors'],
+        'status_code': e.response?.statusCode,
+      };
+    } catch (_) {
+      return {
+        'success': false,
+        'message': 'Terjadi kesalahan saat menyiapkan unggahan file.',
+        'errors': null,
+        'status_code': null,
       };
     }
   }
 
+  /// Memeriksa progres dan status terbaru job impor domba.
   Future<Map<String, dynamic>> getImportStatus(String jobId) async {
     try {
       final response = await _apiService.dio.get('/domba/import/$jobId/status');
-      if (response.data is Map && response.data['success'] == true) {
+      final body = response.data;
+      if (body is Map && body['success'] == true) {
         return {
           'success': true,
-          'data': response.data['data'],
+          'data': body['data'],
+          'status_code': response.statusCode,
         };
       }
+
+      final parsed = _extractErrorFromBytesOrMap(
+        body,
+        statusCode: response.statusCode,
+        defaultMessage: 'Gagal memeriksa status impor.',
+      );
       return {
         'success': false,
-        'message': (response.data is Map ? response.data['message'] : null)
-                ?.toString() ??
-            'Gagal memeriksa status import',
+        'message': parsed['message'],
+        'errors': parsed['errors'],
+        'status_code': response.statusCode,
       };
     } on DioException catch (e) {
-      final data = e.response?.data;
+      final parsed = _extractErrorFromBytesOrMap(
+        e.response?.data,
+        statusCode: e.response?.statusCode,
+        defaultMessage: _friendlyNetworkMessage(
+          e,
+          fallback: 'Gagal memantau status impor di server.',
+        ),
+      );
       return {
         'success': false,
-        'message': (data is Map && data['message'] != null)
-            ? data['message'].toString()
-            : (e.message ?? 'Gagal memeriksa status import'),
+        'message': parsed['message'],
+        'errors': parsed['errors'],
+        'status_code': e.response?.statusCode,
+      };
+    } catch (_) {
+      return {
+        'success': false,
+        'message': 'Terjadi kesalahan saat memeriksa status impor.',
+        'errors': null,
+        'status_code': null,
       };
     }
   }
 
+  /// Mengambil daftar baris gagal dari endpoint detail galat impor.
   Future<Map<String, dynamic>> getImportErrors(String jobId) async {
     try {
       final response = await _apiService.dio.get('/domba/import/$jobId/errors');
-      if (response.data is Map && response.data['success'] == true) {
+      final body = response.data;
+      if (body is Map && body['success'] == true) {
+        final payload = body['data'];
+        int? gagal;
+        List<Map<String, dynamic>> items = const [];
+
+        if (payload is Map) {
+          final gagalRaw = payload['gagal'];
+          if (gagalRaw is int) {
+            gagal = gagalRaw;
+          } else if (gagalRaw != null) {
+            gagal = int.tryParse(gagalRaw.toString());
+          }
+
+          final rawErrors = payload['errors'];
+          if (rawErrors is List) {
+            items = rawErrors
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList();
+          }
+        } else if (payload is List) {
+          items = payload
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
+
         return {
           'success': true,
-          'data': response.data['data'],
-          'meta': response.data['meta'],
+          'data': items,
+          'gagal': ?gagal,
+          'meta': body['meta'],
+          'status_code': response.statusCode,
         };
       }
+
+      final parsed = _extractErrorFromBytesOrMap(
+        body,
+        statusCode: response.statusCode,
+        defaultMessage: 'Gagal mengambil detail baris gagal impor.',
+      );
       return {
         'success': false,
-        'message': (response.data is Map ? response.data['message'] : null)
-                ?.toString() ??
-            'Gagal mengambil daftar error import',
+        'message': parsed['message'],
+        'errors': parsed['errors'],
+        'status_code': response.statusCode,
       };
     } on DioException catch (e) {
-      final data = e.response?.data;
+      final parsed = _extractErrorFromBytesOrMap(
+        e.response?.data,
+        statusCode: e.response?.statusCode,
+        defaultMessage: _friendlyNetworkMessage(
+          e,
+          fallback: 'Gagal mengambil detail baris gagal impor.',
+        ),
+      );
       return {
         'success': false,
-        'message': (data is Map && data['message'] != null)
-            ? data['message'].toString()
-            : (e.message ?? 'Gagal mengambil daftar error import'),
+        'message': parsed['message'],
+        'errors': parsed['errors'],
+        'status_code': e.response?.statusCode,
       };
+    } catch (_) {
+      return {
+        'success': false,
+        'message': 'Terjadi kesalahan saat memuat daftar baris gagal.',
+        'errors': null,
+        'status_code': null,
+      };
+    }
+  }
+
+  String? _extractFileNameFromDisposition(String? header) {
+    if (header == null || header.trim().isEmpty) return null;
+    final utf8Match = RegExp(
+      r"filename\*=UTF-8''([^;\r\n]+)",
+      caseSensitive: false,
+    ).firstMatch(header);
+    if (utf8Match != null) {
+      final decoded = Uri.decodeComponent(utf8Match.group(1)!.trim());
+      if (decoded.isNotEmpty) return decoded;
+    }
+
+    final plainMatch = RegExp(
+      r'filename="?([^";\r\n]+)"?',
+      caseSensitive: false,
+    ).firstMatch(header);
+    if (plainMatch != null) {
+      final name = plainMatch.group(1)!.trim();
+      if (name.isNotEmpty) return name;
+    }
+    return null;
+  }
+
+  Map<String, dynamic> _extractErrorFromBytesOrMap(
+    dynamic rawData, {
+    int? statusCode,
+    required String defaultMessage,
+  }) {
+    dynamic decoded = rawData;
+    if (rawData is List<int>) {
+      try {
+        decoded = jsonDecode(utf8.decode(rawData));
+      } catch (_) {
+        decoded = null;
+      }
+    }
+
+    if (decoded is Map) {
+      final msgRaw = decoded['message']?.toString().trim();
+      final errorsRaw = decoded['errors'];
+      final errorsMap =
+          errorsRaw is Map ? Map<String, dynamic>.from(errorsRaw) : null;
+      return {
+        'message':
+            (msgRaw != null && msgRaw.isNotEmpty) ? msgRaw : defaultMessage,
+        'errors': errorsMap,
+      };
+    }
+
+    if (statusCode == 401) {
+      return {
+        'message': 'Sesi login telah berakhir. Silakan masuk kembali.',
+        'errors': null,
+      };
+    }
+    if (statusCode == 403) {
+      return {
+        'message': 'Akses ditolak. Fitur impor hanya tersedia untuk Admin.',
+        'errors': null,
+      };
+    }
+    if (statusCode != null && statusCode >= 500) {
+      return {
+        'message': 'Server mengalami gangguan. Coba beberapa saat lagi.',
+        'errors': null,
+      };
+    }
+
+    return {'message': defaultMessage, 'errors': null};
+  }
+
+  String _friendlyNetworkMessage(DioException e, {required String fallback}) {
+    switch (e.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return 'Waktu koneksi ke server habis. Periksa jaringan Anda.';
+      case DioExceptionType.connectionError:
+        return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
+      case DioExceptionType.cancel:
+        return 'Permintaan dibatalkan.';
+      default:
+        return fallback;
     }
   }
 }

@@ -29,7 +29,7 @@
 ### Tab 2 — Domba
 - **Screen 3 — Data Domba** → `GET /domba` (filter: `status`, `jenis_kelamin`, `ras`, `search`; cursor pagination/infinite scroll)
   - **Screen 3A — Modal Tambah Domba** → `POST /domba`
-  - **Screen 3B — Modal Import CSV** → `POST /domba/import` + polling `GET /domba/import/{job_id}/status`
+  - **Screen 3B — Modal Import Data (XLSX/CSV)** → `GET /domba/import/template`, `POST /domba/import`, polling `GET /domba/import/{job_id}/status`, detail galat `GET /domba/import/{job_id}/errors`
 - **Screen 4 — Detail Profil Domba** → `GET /domba/{id}`
   - **Screen 5 — Pedigree Viewer** → `GET /domba/{id}/pedigree`
   - **Screen 6 — Performa Domba** → `GET /performa?domba_id=` (tampil grafik), input baru → `POST /performa`
