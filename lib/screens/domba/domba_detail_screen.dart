@@ -129,6 +129,38 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
     }
   }
 
+  Future<void> _handlePedigreeNodeTap(int dombaId) async {
+    // Fetch domba data by ID
+    final res = await _dombaService.getDetailDomba(dombaId);
+    
+    if (res['success'] == true && mounted) {
+      final dombaData = res['data'] as DombaModel;
+      
+      // Navigate to new DombaDetailScreen with the selected domba
+      // Set initialTabIndex to 0 (Biodata tab) - which is the default
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => DombaDetailScreen(
+            domba: dombaData,
+          ),
+        ),
+      );
+      
+      // Refresh data when coming back
+      _loadPedigreeData();
+      _loadPerformaData();
+    } else if (mounted) {
+      // Show error snackbar if failed to fetch domba
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memuat data domba: ${res['message'] ?? 'Unknown error'}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final name = _currentDomba?.nama ?? 'Tanpa Nama';
@@ -640,6 +672,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
           child: PedigreeTreeWidget(
             pedigreeData: _pedigreeData!,
             arah: _pedigreeArah,
+            onNodeTap: _handlePedigreeNodeTap,
           ),
         ),
       ],
