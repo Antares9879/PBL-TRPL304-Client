@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import '../models/performa_model.dart';
 import 'api_service.dart';
 import 'offline_sync_service.dart';
@@ -6,6 +7,25 @@ import 'offline_sync_service.dart';
 class PerformaService {
   final ApiService _apiService = ApiService();
   final OfflineSyncService _syncService = OfflineSyncService();
+
+  /// Memproses antrean offline saat koneksi tersedia
+  Future<void> syncOfflineData() async {
+    try {
+      await _syncService.processQueue();
+    } catch (e) {
+      debugPrint('Error saat sync offline data: $e');
+    }
+  }
+
+  /// Mendapatkan jumlah data pending yang belum disinkronkan
+  Future<int> getPendingSyncCount() async {
+    try {
+      return await _syncService.getPendingCount();
+    } catch (e) {
+      debugPrint('Error getting pending count: $e');
+      return 0;
+    }
+  }
 
   Future<Map<String, dynamic>> getRiwayatPerforma(
     int dombaId, {

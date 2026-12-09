@@ -47,7 +47,7 @@ class OfflineSyncService {
       try {
         final endpoint = item['endpoint'] as String;
         final method = item['method'] as String;
-        final payload = jsonDecode(item['payload'] as String);
+        final payload = jsonDecode(item['payload'] as String) as Map<String, dynamic>;
         final id = item['id'] as int;
 
         if (method.toUpperCase() == 'POST') {
@@ -68,6 +68,86 @@ class OfflineSyncService {
           break;
         }
       }
+    }
+  }
+
+  /// Menjalankan antrean dan mengembalikan jumlah item yang berhasil disinkronkan
+  Future<int> processQueueWithCount() async {
+    if (kIsWeb) return 0;
+
+    final db = await LocalDatabase.instance.database;
+    final List<Map<String, dynamic>> queue = await db.query(
+      'sync_queue',
+      where: 'status = ?',
+      whereArgs: ['pending'],
+      orderBy: 'created_at ASC',
+    );
+
+    if (queue.isEmpty) return 0;
+
+    int syncedCount = 0;
+
+    for (var item in queue) {
+      try {
+        final endpoint = item['endpoint'] as String;
+        final method = item['method'] as String;
+        final payload = jsonDecode(item['payload'] as String) as Map<String, dynamic>;
+        final id = item['id'] as int;
+
+        if (method.toUpperCase() == 'POST') {
+          await _apiService.dio.post(endpoint, data: payload);
+        } else if (method.toUpperCase() == 'PUT') {
+          await _apiService.dio.put(endpoint, data: payload);
+        }
+
+        // Jika berhasil, hapus dari antrean
+        await db.delete('sync_queue', where: 'id = ?', whereArgs: [id]);
+        syncedCount++;
+      } catch (e) {
+        debugPrint('Gagal memproses item antrean: $e');
+        if (e is DioException &&
+            (e.type == DioExceptionType.connectionTimeout ||
+                e.type == DioExceptionType.unknown)) {
+          break;
+        }
+      }
+    }
+
+    return syncedCount;
+  }
+
+  /// Mendapatkan jumlah item pending di queue
+  Future<int> getPendingCount() async {
+    if (kIsWeb) return 0;
+
+    try {
+      final db = await LocalDatabase.instance.database;
+      final result = await db.rawQuery(
+        'SELECT COUNT(*) as count FROM sync_queue WHERE status = ?',
+        ['pending'],
+      );
+      return Sqflite.firstIntValue(result) ?? 0;
+    } catch (e) {
+      debugPrint('Error getting pending count: $e');
+      return 0;
+    }
+  }
+
+  /// Mendapatkan detail pending items (untuk debugging/UI)
+  Future<List<Map<String, dynamic>>> getPendingItems() async {
+    if (kIsWeb) return [];
+
+    try {
+      final db = await LocalDatabase.instance.database;
+      return await db.query(
+        'sync_queue',
+        where: 'status = ?',
+        whereArgs: ['pending'],
+        orderBy: 'created_at ASC',
+      );
+    } catch (e) {
+      debugPrint('Error getting pending items: $e');
+      return [];
     }
   }
 

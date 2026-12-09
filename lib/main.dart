@@ -5,9 +5,13 @@ import 'providers/auth_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/connectivity_service.dart';
 import 'theme/app_theme.dart';
 
 void main() {
+  // Initialize connectivity service untuk background auto-sync
+  WidgetsFlutterBinding.ensureInitialized();
+  
   runApp(
     const ProviderScope(
       child: MyApp(),
@@ -26,10 +30,23 @@ class _MyAppState extends ConsumerState<MyApp> {
   final _routerRefresh = _RouterRefreshNotifier();
   late final GoRouter _router;
   bool _splashCompleted = false;
+  final _connectivityService = ConnectivityService.instance;
 
   @override
   void initState() {
     super.initState();
+    
+    // Start connectivity listener untuk auto-sync
+    _connectivityService.startListening();
+    
+    // Setup callback untuk notifikasi sync success
+    _connectivityService.onSyncSuccess = (syncedCount) {
+      if (mounted && syncedCount > 0) {
+        // Bisa ditampilkan sebagai toast/notification global jika diinginkan
+        debugPrint('🎉 Background sync berhasil: $syncedCount data');
+      }
+    };
+    
     _router = GoRouter(
       initialLocation: '/splash',
       refreshListenable: _routerRefresh,
@@ -86,6 +103,7 @@ class _MyAppState extends ConsumerState<MyApp> {
 
   @override
   void dispose() {
+    _connectivityService.stopListening();
     _router.dispose();
     _routerRefresh.dispose();
     super.dispose();
