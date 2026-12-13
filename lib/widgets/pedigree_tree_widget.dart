@@ -6,11 +6,13 @@ import 'pedigree_connectors.dart';
 class PedigreeTreeWidget extends StatelessWidget {
   final PedigreeResponse pedigreeData;
   final String arah;
+  final Function(int dombaId)? onNodeTap;
 
   const PedigreeTreeWidget({
     super.key,
     required this.pedigreeData,
     required this.arah,
+    this.onNodeTap,
   });
 
   @override
@@ -183,7 +185,10 @@ class PedigreeTreeWidget extends StatelessWidget {
 
   Widget _buildExpandableChildrenList(List<PedigreeNode> children) {
     return Column(
-      children: children.map((child) => _ExpandableChildNode(child: child)).toList(),
+      children: children.map((child) => _ExpandableChildNode(
+        child: child,
+        onNodeTap: onNodeTap,
+      )).toList(),
     );
   }
 
@@ -200,7 +205,7 @@ class PedigreeTreeWidget extends StatelessWidget {
     final fontSize = isCompact ? 11.0 : (isRoot ? 14.0 : 12.0);
     final padding = isCompact ? 6.0 : 10.0;
 
-    return Container(
+    Widget cardContent = Container(
       padding: EdgeInsets.all(padding),
       decoration: BoxDecoration(
         color: isRoot ? AppTheme.primaryDark : const Color(0xFFE8F1E8),
@@ -291,6 +296,17 @@ class PedigreeTreeWidget extends StatelessWidget {
         ],
       ),
     );
+
+    // Wrap with InkWell if not root and onNodeTap is provided
+    if (!isRoot && onNodeTap != null) {
+      return InkWell(
+        onTap: () => onNodeTap!(node.id),
+        borderRadius: BorderRadius.circular(isRoot ? 12 : 8),
+        child: cardContent,
+      );
+    }
+    
+    return cardContent;
   }
 
   Widget _buildEmptyNode(String text) {
@@ -319,8 +335,12 @@ class PedigreeTreeWidget extends StatelessWidget {
 // Expandable Child Node - Stateful for expand/collapse
 class _ExpandableChildNode extends StatefulWidget {
   final PedigreeNode child;
+  final Function(int dombaId)? onNodeTap;
 
-  const _ExpandableChildNode({required this.child});
+  const _ExpandableChildNode({
+    required this.child,
+    this.onNodeTap,
+  });
 
   @override
   State<_ExpandableChildNode> createState() => _ExpandableChildNodeState();
@@ -420,113 +440,117 @@ class _ExpandableChildNodeState extends State<_ExpandableChildNode> {
         : AppTheme.tagRed;
     final hasChildren = node.anak != null && node.anak!.isNotEmpty;
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE8F1E8),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: hasChildren 
-            ? AppTheme.primaryDark.withOpacity(0.3)
-            : const Color(0xFFE5EBE5),
-          width: hasChildren ? 2 : 1,
+    return InkWell(
+      onTap: widget.onNodeTap != null ? () => widget.onNodeTap!(node.id) : null,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE8F1E8),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: hasChildren 
+              ? AppTheme.primaryDark.withOpacity(0.3)
+              : const Color(0xFFE5EBE5),
+            width: hasChildren ? 2 : 1,
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          // Left: Icon & Basic Info
-          Expanded(
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
+        child: Row(
+          children: [
+            // Left: Icon & Basic Info
+            Expanded(
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      node.jenisKelamin == 'jantan' ? Icons.male : Icons.female,
+                      size: 20,
+                      color: AppTheme.primaryDark,
+                    ),
                   ),
-                  child: Icon(
-                    node.jenisKelamin == 'jantan' ? Icons.male : Icons.female,
-                    size: 20,
-                    color: AppTheme.primaryDark,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        displayName,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.textDark,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        node.ras ?? 'Lokal',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppTheme.textGrey,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: statusColor,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          node.kelengkapanLabel,
-                          style: TextStyle(
-                            fontSize: 8,
-                            color: node.statusVerifikasi == 'terverifikasi'
-                                ? AppTheme.primaryDark
-                                : Colors.red.shade900,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          displayName,
+                          style: const TextStyle(
+                            fontSize: 13,
                             fontWeight: FontWeight.bold,
+                            color: AppTheme.textDark,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          node.ras ?? 'Lokal',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppTheme.textGrey,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          
-          // Right: Children count badge
-          if (hasChildren)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppTheme.primaryDark.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.child_care,
-                    size: 14,
-                    color: AppTheme.primaryDark,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${node.anak!.length}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.primaryDark,
+                        const SizedBox(height: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: statusColor,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            node.kelengkapanLabel,
+                            style: TextStyle(
+                              fontSize: 8,
+                              color: node.statusVerifikasi == 'terverifikasi'
+                                  ? AppTheme.primaryDark
+                                  : Colors.red.shade900,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-        ],
+            
+            // Right: Children count badge
+            if (hasChildren)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppTheme.primaryDark.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.child_care,
+                      size: 14,
+                      color: AppTheme.primaryDark,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${node.anak!.length}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.primaryDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -544,48 +568,52 @@ class _ExpandableChildNodeState extends State<_ExpandableChildNode> {
   Widget _buildGrandchildCard(PedigreeNode node) {
     final displayName = node.nama ?? node.tagId ?? 'ID #${node.id}';
     
-    return Container(
-      width: (MediaQuery.of(context).size.width - 96) / 2, // 2 columns with padding
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFE5EBE5)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                node.jenisKelamin == 'jantan' ? Icons.male : Icons.female,
-                size: 14,
+    return InkWell(
+      onTap: widget.onNodeTap != null ? () => widget.onNodeTap!(node.id) : null,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: (MediaQuery.of(context).size.width - 96) / 2, // 2 columns with padding
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFFE5EBE5)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  node.jenisKelamin == 'jantan' ? Icons.male : Icons.female,
+                  size: 14,
+                  color: AppTheme.textGrey,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    displayName,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.textDark,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              node.ras ?? 'Lokal',
+              style: const TextStyle(
+                fontSize: 9,
                 color: AppTheme.textGrey,
               ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  displayName,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textDark,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            node.ras ?? 'Lokal',
-            style: const TextStyle(
-              fontSize: 9,
-              color: AppTheme.textGrey,
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -38,6 +38,10 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
   String _pedigreeArah = 'leluhur';
   int _pedigreeKedalaman = 3;
 
+  // Offline sync state
+  int _pendingSyncCount = 0;
+  bool _isLoadingSync = false;
+
   @override
   void initState() {
     super.initState();
@@ -45,6 +49,115 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
     _loadUserData();
     _loadPerformaData();
     _loadPedigreeData();
+    // Proses antrean offline saat layar dibuka
+    _syncOfflinePerforma();
+    // Load pending count
+    _checkPendingSync();
+  }
+
+  Future<void> _syncOfflinePerforma() async {
+    try {
+      await _performaService.syncOfflineData();
+      // Refresh pending count setelah sync
+      await _checkPendingSync();
+    } catch (e) {
+      debugPrint('Error sync offline performa: $e');
+    }
+  }
+
+  Future<void> _checkPendingSync() async {
+    try {
+      final count = await _performaService.getPendingSyncCount();
+      if (mounted) {
+        setState(() => _pendingSyncCount = count);
+      }
+    } catch (e) {
+      debugPrint('Error checking pending sync: $e');
+    }
+  }
+
+  Future<void> _manualSync() async {
+    if (_isLoadingSync) return;
+    
+    setState(() => _isLoadingSync = true);
+    
+    try {
+      await _performaService.syncOfflineData();
+      await _checkPendingSync();
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: _pendingSyncCount == 0 ? Colors.green : Colors.orange,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(_pendingSyncCount == 0 
+                    ? 'Semua data sudah tersinkronkan' 
+                    : 'Masih ada $_pendingSyncCount data menunggu'),
+                ),
+                Icon(
+                  _pendingSyncCount == 0 ? Icons.check_circle : Icons.pending,
+                  size: 20,
+                  color: _pendingSyncCount == 0 ? Colors.green : Colors.orange,
+                ),
+              ],
+            ),
+            backgroundColor: Colors.white,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+        );
+        // Refresh data performa
+        _loadPerformaData();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: Colors.red,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text('Gagal sinkronisasi: $e')),
+                const Icon(Icons.error, size: 20, color: Colors.red),
+              ],
+            ),
+            backgroundColor: Colors.white,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingSync = false);
+      }
+    }
+  }
+
+  Future<void> _handleRefresh() async {
+    // Trigger sync dan reload data
+    await Future.wait([
+      _syncOfflinePerforma(),
+      _loadPerformaData(),
+      _loadPedigreeData(),
+    ]);
   }
 
   Future<void> _loadUserData() async {
@@ -129,6 +242,38 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
     }
   }
 
+  Future<void> _handlePedigreeNodeTap(int dombaId) async {
+    // Fetch domba data by ID
+    final res = await _dombaService.getDetailDomba(dombaId);
+    
+    if (res['success'] == true && mounted) {
+      final dombaData = res['data'] as DombaModel;
+      
+      // Navigate to new DombaDetailScreen with the selected domba
+      // Set initialTabIndex to 0 (Biodata tab) - which is the default
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => DombaDetailScreen(
+            domba: dombaData,
+          ),
+        ),
+      );
+      
+      // Refresh data when coming back
+      _loadPedigreeData();
+      _loadPerformaData();
+    } else if (mounted) {
+      // Show error snackbar if failed to fetch domba
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memuat data domba: ${res['message'] ?? 'Unknown error'}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final name = _currentDomba?.nama ?? 'Tanpa Nama';
@@ -156,12 +301,43 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
           ],
         ),
         actions: [
+          // Sync indicator & manual sync button
+          if (_pendingSyncCount > 0)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.shade100,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.orange.shade300),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.cloud_upload, size: 14, color: Colors.orange.shade700),
+                      const SizedBox(width: 4),
+                      Text(
+                        '$_pendingSyncCount pending',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.orange.shade700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           IconButton(
             icon: const Icon(Icons.refresh, color: AppTheme.textDark),
             tooltip: 'Muat ulang data',
             onPressed: () {
               _loadPerformaData();
               _loadPedigreeData();
+              _checkPendingSync();
             },
           ),
           if (_isAdmin && !_isLoadingUser) ...[
@@ -207,9 +383,13 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
+      body: RefreshIndicator(
+        onRefresh: _handleRefresh,
+        color: AppTheme.primaryDark,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Top Badge
@@ -366,8 +546,30 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                 label: const Text('Input Data Tracking / Timbangan Baru', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ),
+            
+            // Pull to refresh hint
+            const SizedBox(height: 32),
+            Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.swipe_down, size: 16, color: Colors.grey.shade400),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Tarik ke bawah untuk menyinkronkan data',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.grey.shade500,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
           ],
         ),
+      ),
       ),
     );
   }
@@ -640,6 +842,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
           child: PedigreeTreeWidget(
             pedigreeData: _pedigreeData!,
             arah: _pedigreeArah,
+            onNodeTap: _handlePedigreeNodeTap,
           ),
         ),
       ],
@@ -900,8 +1103,8 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                             'client_uuid': clientUuid,
                             'domba_id': widget.domba!.id,
                             'tanggal_catat': isoDate(selectedDate),
-                            'berat': ?berat,
-                            'bcs_score': ?bcs,
+                            if (berat != null) 'berat': berat,
+                            if (bcs != null) 'bcs_score': bcs,
                             if (catatanText.isNotEmpty) 'catatan_kesehatan': catatanText,
                           };
 
@@ -912,19 +1115,71 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
 
                           if (mounted) {
                             if (res['success'] == true) {
+                              final isOffline = res['is_offline'] == true;
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text(
-                                    res['is_offline'] == true
-                                        ? res['message'].toString()
-                                        : 'Data performa tersimpan ke database!',
+                                  content: Row(
+                                    children: [
+                                      Container(
+                                        width: 4,
+                                        height: 20,
+                                        decoration: BoxDecoration(
+                                          color: isOffline ? Colors.orange : Colors.green,
+                                          borderRadius: BorderRadius.circular(2),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          isOffline
+                                              ? 'Data performa tersimpan offline dan akan dikirim saat online'
+                                              : 'Data performa berhasil tersimpan ke database',
+                                          style: const TextStyle(color: AppTheme.textDark),
+                                        ),
+                                      ),
+                                      Icon(
+                                        isOffline ? Icons.cloud_off : Icons.check_circle,
+                                        size: 20,
+                                        color: isOffline ? Colors.orange : Colors.green,
+                                      ),
+                                    ],
                                   ),
+                                  backgroundColor: Colors.white,
+                                  behavior: SnackBarBehavior.floating,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  duration: Duration(seconds: isOffline ? 4 : 2),
                                 ),
                               );
+                              // Proses antrean offline jika ada & refresh pending count
+                              _syncOfflinePerforma();
                               _loadPerformaData();
                             } else {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Gagal menyimpan: ${res['message']}')),
+                                SnackBar(
+                                  content: Row(
+                                    children: [
+                                      Container(
+                                        width: 4,
+                                        height: 20,
+                                        decoration: BoxDecoration(
+                                          color: Colors.red,
+                                          borderRadius: BorderRadius.circular(2),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          'Gagal menyimpan: ${res['message']}',
+                                          style: const TextStyle(color: AppTheme.textDark),
+                                        ),
+                                      ),
+                                      const Icon(Icons.error, size: 20, color: Colors.red),
+                                    ],
+                                  ),
+                                  backgroundColor: Colors.white,
+                                  behavior: SnackBarBehavior.floating,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                ),
                               );
                             }
                           }
