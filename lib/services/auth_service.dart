@@ -4,6 +4,9 @@ import 'api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthService {
+  static const String _tokenKey = 'auth_token';
+  static const String _expiresAtKey = 'auth_expires_at';
+
   final ApiService _apiService = ApiService();
 
   Future<Map<String, dynamic>> login(String email, String password) async {
@@ -13,53 +16,114 @@ class AuthService {
         'password': password,
       });
 
-      if (response.data['success'] == true) {
+      if (response.data is Map && response.data['success'] == true) {
         final data = response.data['data'];
-        final token = data['token'];
-        final user = UserModel.fromJson(data['user']);
+        if (data is! Map || data['token'] == null || data['user'] is! Map) {
+          return {'success': false, 'message': 'Format response tidak sesuai'};
+        }
 
-        // Simpan token
+        final token = data['token'].toString();
+        final expiresAtRaw = data['expires_at']?.toString();
+        final expiresAt = expiresAtRaw != null
+            ? DateTime.tryParse(expiresAtRaw)?.toUtc()
+            : null;
+        final user = UserModel.fromJson(
+          Map<String, dynamic>.from(data['user'] as Map),
+        );
+
+        // Simpan token beserta waktu kedaluwarsanya (expires_at dari server).
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('auth_token', token);
+        await prefs.setString(_tokenKey, token);
+        if (expiresAtRaw != null && expiresAtRaw.isNotEmpty) {
+          await prefs.setString(_expiresAtKey, expiresAtRaw);
+        } else {
+          await prefs.remove(_expiresAtKey);
+        }
 
-        return {'success': true, 'user': user};
+        return {
+          'success': true,
+          'user': user,
+          'expires_at': expiresAt,
+        };
       }
       return {'success': false, 'message': 'Format response tidak sesuai'};
     } on DioException catch (e) {
       String message = 'Terjadi kesalahan koneksi';
+      final statusCode = e.response?.statusCode;
       if (e.response != null) {
-        if (e.response?.data is Map && (e.response!.data as Map)['message'] != null) {
+        if (e.response?.data is Map &&
+            (e.response!.data as Map)['message'] != null) {
           message = (e.response!.data as Map)['message'].toString();
-        } else if (e.response!.statusCode == 401) {
-          message = 'Email atau password salah';
-        } else if (e.response!.statusCode == 422) {
+        } else if (statusCode == 401) {
+          message = 'Kredensial tidak valid';
+        } else if (statusCode == 403) {
+          message = 'Akun dinonaktifkan';
+        } else if (statusCode == 422) {
           message = 'Input tidak valid';
-        } else if (e.response!.statusCode == 429) {
-          message = 'Terlalu banyak percobaan, silakan coba lagi nanti';
+        } else if (statusCode == 429) {
+          message = 'Terlalu banyak percobaan, coba lagi nanti';
         }
       } else {
-        if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.receiveTimeout) {
+        if (e.type == DioExceptionType.connectionTimeout ||
+            e.type == DioExceptionType.receiveTimeout) {
           message = 'Koneksi ke server timeout. Periksa server Laravel.';
         } else if (e.type == DioExceptionType.connectionError) {
-          message = 'Gagal terhubung ke backend Laravel. Pastikan backend aktif di port 8000.';
+          message =
+              'Gagal terhubung ke backend Laravel. Pastikan backend aktif di port 8000.';
         }
       }
-      return {'success': false, 'message': message};
+      return {
+        'success': false,
+        'message': message,
+        'status_code': statusCode,
+      };
     }
+  }
+
+  Future<bool> hasStoredToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString(_tokenKey);
+    return token != null && token.isNotEmpty;
+  }
+
+  Future<DateTime?> getSavedExpiresAt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_expiresAtKey);
+    if (raw == null || raw.isEmpty) return null;
+    return DateTime.tryParse(raw)?.toUtc();
+  }
+
+  Future<bool> isTokenExpiredLocally() async {
+    final expiresAt = await getSavedExpiresAt();
+    if (expiresAt == null) return false;
+    return !DateTime.now().toUtc().isBefore(expiresAt);
+  }
+
+  Future<void> clearLocalSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_tokenKey);
+    await prefs.remove(_expiresAtKey);
   }
 
   Future<UserModel?> getMe() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('auth_token');
-      if (token == null) return null;
+      final token = prefs.getString(_tokenKey);
+      if (token == null || token.isEmpty) return null;
+
+      if (await isTokenExpiredLocally()) {
+        await clearLocalSession();
+        return null;
+      }
 
       final response = await _apiService.dio.get('/auth/me');
-      if (response.data['success'] == true) {
-        return UserModel.fromJson(response.data['data']);
+      if (response.data is Map && response.data['success'] == true) {
+        return UserModel.fromJson(
+          Map<String, dynamic>.from(response.data['data'] as Map),
+        );
       }
       return null;
-    } catch (e) {
+    } catch (_) {
       return null;
     }
   }
@@ -111,11 +175,10 @@ class AuthService {
   Future<void> logout() async {
     try {
       await _apiService.dio.post('/auth/logout');
-    } catch (e) {
-      // Abaikan error saat logout
+    } catch (_) {
+      // Abaikan error jaringan/401 saat logout; sesi lokal tetap dibersihkan.
     } finally {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('auth_token');
+      await clearLocalSession();
     }
   }
 }
