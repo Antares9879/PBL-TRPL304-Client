@@ -9,6 +9,7 @@ import 'api_service.dart';
 
 class OfflineSyncService {
   final ApiService _apiService = ApiService();
+  static bool _isProcessing = false;
 
   /// Menambahkan request ke dalam antrean (Queue) saat offline
   Future<bool> enqueueRequest(
@@ -29,45 +30,69 @@ class OfflineSyncService {
     return true;
   }
 
-  /// Menjalankan antrean (Queue) saat internet tersedia
+  /// Menjalankan antrean (Queue) saat internet tersedia.
+  ///
+  /// Jika server mengembalikan 401 (token kedaluwarsa/nonaktif) atau jaringan putus,
+  /// proses dihentikan tanpa menghapus item antrean lokal (`client_uuid` mencegah
+  /// duplikasi saat disinkronkan kembali setelah login ulang).
   Future<void> processQueue() async {
-    if (kIsWeb) return;
+    if (kIsWeb || _isProcessing) return;
+    _isProcessing = true;
 
-    final db = await LocalDatabase.instance.database;
-    final List<Map<String, dynamic>> queue = await db.query(
-      'sync_queue',
-      where: 'status = ?',
-      whereArgs: ['pending'],
-      orderBy: 'created_at ASC',
-    );
+    try {
+      final db = await LocalDatabase.instance.database;
+      final List<Map<String, dynamic>> queue = await db.query(
+        'sync_queue',
+        where: 'status = ?',
+        whereArgs: ['pending'],
+        orderBy: 'created_at ASC',
+      );
 
-    if (queue.isEmpty) return;
+      if (queue.isEmpty) return;
 
+<<<<<<< HEAD
     for (var item in queue) {
       try {
         final endpoint = item['endpoint'] as String;
         final method = item['method'] as String;
         final payload = jsonDecode(item['payload'] as String) as Map<String, dynamic>;
         final id = item['id'] as int;
+=======
+      for (final item in queue) {
+        try {
+          final endpoint = item['endpoint'] as String;
+          final method = item['method'] as String;
+          final payload = jsonDecode(item['payload'] as String);
+          final id = item['id'] as int;
+>>>>>>> 161f72f (ada update baru)
 
-        if (method.toUpperCase() == 'POST') {
-          await _apiService.dio.post(endpoint, data: payload);
-        } else if (method.toUpperCase() == 'PUT') {
-          await _apiService.dio.put(endpoint, data: payload);
-        }
+          if (method.toUpperCase() == 'POST') {
+            await _apiService.dio.post(endpoint, data: payload);
+          } else if (method.toUpperCase() == 'PUT') {
+            await _apiService.dio.put(endpoint, data: payload);
+          }
 
-        // Jika berhasil, hapus dari antrean (atau update status)
-        await db.delete('sync_queue', where: 'id = ?', whereArgs: [id]);
-      } catch (e) {
-        // Jika gagal (masih offline atau error lain), biarkan di antrean
-        debugPrint('Gagal memproses item antrean: $e');
-        if (e is DioException &&
-            (e.type == DioExceptionType.connectionTimeout ||
-                e.type == DioExceptionType.unknown)) {
-          // Putus koneksi, berhenti memproses sisa antrean
-          break;
+          // Jika berhasil (200 idempoten atau 201 baru), hapus dari antrean.
+          await db.delete('sync_queue', where: 'id = ?', whereArgs: [id]);
+        } catch (e) {
+          debugPrint('Gagal memproses item antrean: $e');
+          if (e is DioException) {
+            final statusCode = e.response?.statusCode;
+            if (statusCode == 401 ||
+                statusCode == 403 ||
+                e.type == DioExceptionType.connectionTimeout ||
+                e.type == DioExceptionType.sendTimeout ||
+                e.type == DioExceptionType.receiveTimeout ||
+                e.type == DioExceptionType.connectionError ||
+                e.type == DioExceptionType.unknown) {
+              // Tahan seluruh antrean agar tidak hilang saat 401 atau putus koneksi.
+              break;
+            }
+          }
         }
       }
+    } finally {
+      _isProcessing = false;
     }
   }
 

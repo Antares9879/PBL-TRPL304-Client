@@ -18,6 +18,7 @@ Prefix `/v1` dipasang sejak awal di semua route — perubahan breaking di masa d
 - Endpoint yang gagal autentikasi → `401 Unauthorized`
 - Endpoint yang berhasil autentikasi tapi role tidak diizinkan → `403 Forbidden`
 - **Rate limiting login:** `POST /auth/login` dibatasi dua lapis (Laravel `throttle` middleware): **20 percobaan/menit per IP** dan **5 percobaan/menit per kombinasi email+IP**. Batas per IP wajib ada — batas email+IP saja bisa dilewati dengan mengganti-ganti email dari IP yang sama.
+- Masa berlaku token: token Sanctum berlaku tetap sejak login (tidak diperpanjang saat dipakai): admin 7 hari, peternak 30 hari. Token yang lewat batas ditolak 401 "Tidak terautentikasi" di endpoint terautentikasi mana pun. Tidak ada endpoint refresh token; klien login ulang dengan kredensial.
 
 ### 1.3 Response Envelope
 
@@ -143,6 +144,7 @@ Respons 200: `{ "success": true, "data": { "id", "nama", "email", "role", "kanda
  
 ---
 
+
 ## 3. Modul 1 — Manajemen Data Domba
 
 | Method | Path | Role | Deskripsi |
@@ -154,7 +156,8 @@ Respons 200: `{ "success": true, "data": { "id", "nama", "email", "role", "kanda
 | POST | `/domba/{id}/verify` | Admin | Verifikasi entri pending |
 | POST | `/domba/bulk-verify` | Admin | Verifikasi massal (array id) |
 | POST | `/domba/{id}/deactivate` | Admin | Nonaktifkan domba (bukan hapus fisik) |
-| POST | `/domba/import` | Admin | Upload CSV, memicu job async |
+| GET | `/domba/import/template` | Admin | Unduh template XLSX impor data domba (sheet `Data` & `Panduan`) |
+| POST | `/domba/import` | Admin | Upload XLSX/CSV (maks 10 MB, 5.000 baris), memicu job async |
 | GET | `/domba/import/{job_id}/status` | Admin | Polling status job import |
 | GET | `/domba/import/{job_id}/errors` | Admin | Daftar baris yang gagal diimpor + alasan |
 
@@ -195,20 +198,30 @@ Respons 200: `{ "success": true, "data": { "id", "nama", "email", "role", "kanda
 ```
 > Tidak ada endpoint `DELETE`. Data tetap tersimpan (menjaga integritas silsilah) dan aksi tercatat di audit log. Reaktivasi dilakukan admin lewat `PUT /domba/{id}` dengan `status` baru.
 
+**GET /domba/import/template**
+Mengembalikan berkas `template-import-domba.xlsx` (`Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`) berisi sheet `Data` (header saja) dan sheet `Panduan`.
+
 **POST /domba/import**
 ```
 Content-Type: multipart/form-data
-file: <csv>
+file: <xlsx|csv> (maks 10 MB, maks 5.000 baris data)
 ```
 ```json
 // Response 202 (Accepted — job berjalan async, bukan langsung selesai)
-{ "success": true, "data": { "job_id": "abc-123", "status": "queued" } }
+{ "success": true, "data": { "job_id": "abc-123", "status": "queued", "total_baris": 123 } }
 ```
+> File tidak valid (ekstensi/magic bytes, ukuran > 10 MB, sheet `Data` tidak ada, header salah, 0 atau > 5.000 baris) mengembalikan `422` dengan `message: "File import tidak valid"` dan `errors.file`.
 
 **GET /domba/import/{job_id}/status**
 ```json
-{ "success": true, "data": { "status": "completed", "total_baris": 2000, "berhasil": 1985, "gagal": 15, "detail_gagal_url": "/domba/import/abc-123/errors" } }
+{ "success": true, "data": { "job_id": "abc-123", "status": "completed", "total_baris": 2000, "berhasil": 1985, "gagal": 15, "baris_diproses": 2000, "detail_gagal_url": "/domba/import/abc-123/errors" } }
 ```
+
+**GET /domba/import/{job_id}/errors**
+```json
+{ "success": true, "data": { "job_id": "abc-123", "gagal": 15, "errors": [{ "baris": 5, "tag_id": "RA-1", "kolom": "jenis_kelamin", "alasan": "jenis_kelamin harus jantan atau betina" }] } }
+```
+> Maksimal 1.000 item error pertama disimpan; bila terpotong, item ke-1.000 berisi ringkasan jumlah total error.
 
 ---
 
@@ -664,9 +677,53 @@ Tambahan Bagian 2: endpoint `POST /auth/change-password` dan semantik 401/403 ak
 
 | Method | Path | Role | Deskripsi |
 |---|---|---|---|
-| GET | `/audit-log` | **Admin saja** | Daftar log aktivitas (cursor pagination, `id DESC`) |
+| GET | `/audit-log` | **Admin saja** (read-only) | Daftar log aktivitas (cursor pagination, `id DESC`) |
 
-Query params: `cursor`, `limit`, `action`, `object_table`, `actor_user_id`, `tanggal_dari`, `tanggal_sampai`
+**Query params (`GET /audit-log`):**
+- `cursor` (opsional, string): cursor opaque dari `meta.next_cursor`.
+- `limit` (opsional, integer `1–100`, default `20`): jumlah item per halaman.
+- `tanggal_dari`, `tanggal_sampai` (opsional, format `YYYY-MM-DD`, inklusif zona waktu `Asia/Jakarta` / WIB, maksimal rentang 90 hari):
+  - Tanpa keduanya → default 7 hari terakhir (hari ini dan 6 hari sebelumnya).
+  - Hanya `tanggal_dari` → `tanggal_sampai` otomatis hari ini.
+  - Hanya `tanggal_sampai` → `tanggal_dari` otomatis 6 hari sebelum `tanggal_sampai`.
+  - `tanggal_dari > tanggal_sampai` atau rentang > 90 hari → `422`.
+- `action` (opsional, string maks 50).
+- `object_table` (opsional, string maks 50).
+- `actor_user_id` (opsional, integer ≥ 1).
+- `result` (opsional, `success` | `failed` | `denied`).
+
+**Response `200 OK`:**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": 102,
+      "timestamp": "2026-12-07T03:15:00+00:00",
+      "event_type": "DATA_INSERT",
+      "action": "create",
+      "object_table": "domba",
+      "object_id": 501,
+      "result": "success",
+      "status_code": 201,
+      "actor_user_id": 1,
+      "actor": { "id": 1, "nama": "Admin Utama", "email": "admin@smartbreeding.test" },
+      "route": "api/v1/domba",
+      "method": "POST",
+      "ip_address": "127.0.0.1",
+      "request_id": null,
+      "detail": { "changed_fields": ["tag_id", "nama"] }
+    }
+  ],
+  "meta": {
+    "next_cursor": "eyJpZCI6ODIsIl9wb2ludHNUb05leHRJdGVtcyI6dHJ1ZX0",
+    "has_more": true,
+    "tanggal_dari": "2026-12-01",
+    "tanggal_sampai": "2026-12-07"
+  }
+}
+```
+> `actor` bernilai `null` untuk aksi sistem otomatis (`actor_user_id: null`) atau login gagal tanpa akun terkait. Endpoint ini bersifat read-only (`POST`/`PUT`/`DELETE` mengembalikan `405`).
 
 ---
 
@@ -679,11 +736,13 @@ Query params: `cursor`, `limit`, `action`, `object_table`, `actor_user_id`, `tan
 | "Anda tidak memiliki akses untuk aksi ini" | 403 | Role tidak sesuai |
 | "Field wajib diisi: {field}" | 422 | Validasi |
 | "Terlalu banyak percobaan, coba lagi nanti" | 429 | Rate limit login |
+| "Tidak terautentikasi" | 401 | Tanpa token, token tidak valid, atau **token kedaluwarsa** |
+| "Akun dinonaktifkan" | 403 / 401 | 403 saat login (password benar, akun nonaktif); 401 bila token milik akun nonaktif dipakai |
+| "File import tidak valid" | 422 | File unggahan `/domba/import` gagal validasi format, arsip, sheet, header, atau jumlah baris |
 
 ---
 
 ## Hal yang Masih Terbuka (Spesifik Kontrak API)
 
-- Batas maksimum ukuran file untuk `/domba/import` belum ditentukan (perlu disesuaikan dengan volume ±2000 baris + kapasitas hosting)
-- Kebijakan masa berlaku token Sanctum (expiry) belum diputuskan — default Sanctum tidak expire kecuali diatur eksplisit
+- Sliding expiry / refresh token ditunda; ditinjau ulang bila login ulang tiap 7/30 hari terbukti mengganggu pengguna.
 - Endpoint untuk mengelola preset bobot Mode 3 (jika nanti perlu dibuat dinamis oleh admin, bukan 3 preset tetap) belum masuk scope

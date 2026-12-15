@@ -43,8 +43,8 @@ class ApiService {
     }
   }
 
-  /// Callback global ketika token tidak valid atau akun dinonaktifkan (401).
-  static VoidCallback? onUnauthorized;
+  /// Callback global ketika token tidak valid, kedaluwarsa, atau akun dinonaktifkan (401).
+  static void Function(String? message)? onUnauthorized;
 
   late Dio _dio;
 
@@ -92,9 +92,16 @@ class ApiService {
         final path = error.requestOptions.path;
         if (statusCode == 401 && !path.contains('/auth/login')) {
           final prefs = await SharedPreferences.getInstance();
-          if (prefs.containsKey('auth_token')) {
+          final hadToken = prefs.containsKey('auth_token') ||
+              prefs.containsKey('auth_expires_at');
+          if (hadToken) {
             await prefs.remove('auth_token');
-            onUnauthorized?.call();
+            await prefs.remove('auth_expires_at');
+            final rawData = error.response?.data;
+            final msg = (rawData is Map && rawData['message'] != null)
+                ? rawData['message'].toString()
+                : null;
+            onUnauthorized?.call(msg);
           }
         }
         return handler.next(error);
