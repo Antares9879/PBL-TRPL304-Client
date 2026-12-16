@@ -66,7 +66,7 @@ class OfflineSyncService {
           // Jika berhasil (200 idempoten atau 201 baru), hapus dari antrean.
           await db.delete('sync_queue', where: 'id = ?', whereArgs: [id]);
         } catch (e) {
-          debugPrint('Gagal memproses item antrean: $e');
+          if (kDebugMode) debugPrint('Gagal memproses item antrean: $e');
           if (e is DioException) {
             final statusCode = e.response?.statusCode;
             if (statusCode == 401 ||
@@ -120,7 +120,7 @@ class OfflineSyncService {
         await db.delete('sync_queue', where: 'id = ?', whereArgs: [id]);
         syncedCount++;
       } catch (e) {
-        debugPrint('Gagal memproses item antrean: $e');
+        if (kDebugMode) debugPrint('Gagal memproses item antrean: $e');
         if (e is DioException &&
             (e.type == DioExceptionType.connectionTimeout ||
                 e.type == DioExceptionType.unknown)) {
@@ -144,7 +144,7 @@ class OfflineSyncService {
       );
       return Sqflite.firstIntValue(result) ?? 0;
     } catch (e) {
-      debugPrint('Error getting pending count: $e');
+      if (kDebugMode) debugPrint('Error getting pending count: $e');
       return 0;
     }
   }
@@ -162,7 +162,7 @@ class OfflineSyncService {
         orderBy: 'created_at ASC',
       );
     } catch (e) {
-      debugPrint('Error getting pending items: $e');
+      if (kDebugMode) debugPrint('Error getting pending items: $e');
       return [];
     }
   }

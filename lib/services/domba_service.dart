@@ -54,8 +54,10 @@ class DombaService {
           try {
             await _syncService.cacheDombaList(rawData);
           } catch (error, stackTrace) {
-            debugPrint('Gagal menyimpan cache data domba: $error');
-            debugPrintStack(stackTrace: stackTrace);
+            if (kDebugMode) {
+              debugPrint('Gagal menyimpan cache data domba: $error');
+              debugPrintStack(stackTrace: stackTrace);
+            }
           }
         }
 
@@ -189,12 +191,16 @@ class DombaService {
     Map<String, dynamic> data,
   ) async {
     try {
-      debugPrint('[DombaService] Updating domba $id with data: $data');
+      if (kDebugMode) {
+        debugPrint('[DombaService] Updating domba $id with data: $data');
+      }
       final response = await _apiService.dio.put(
         '/domba/$id',
         data: data,
       );
-      debugPrint('[DombaService] Update response: ${response.data}');
+      if (kDebugMode) {
+        debugPrint('[DombaService] Update response: ${response.data}');
+      }
       if (response.data['success'] == true) {
         return {'success': true, 'data': response.data['data']};
       }
@@ -204,7 +210,9 @@ class DombaService {
         'errors': response.data['errors'],
       };
     } on DioException catch (e) {
-      debugPrint('[DombaService] Update error: ${e.response?.data}');
+      if (kDebugMode) {
+        debugPrint('[DombaService] Update error: ${e.response?.data}');
+      }
       final resData = e.response?.data;
       return {
         'success': false,
