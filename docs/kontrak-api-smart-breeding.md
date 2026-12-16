@@ -11,6 +11,12 @@
 ```
 https://<host>/api/v1/...
 ```
+**Base URL production (Railway):**
+```
+https://pbl-trpl304-server-production.up.railway.app/api/v1
+```
+Contoh: `POST https://pbl-trpl304-server-production.up.railway.app/api/v1/auth/login`
+
 Prefix `/v1` dipasang sejak awal di semua route — perubahan breaking di masa depan memakai `/v2`, bukan mengubah `/v1` yang sudah dipakai client.
 
 ### 1.2 Autentikasi
