@@ -50,21 +50,12 @@ class OfflineSyncService {
 
       if (queue.isEmpty) return;
 
-<<<<<<< HEAD
-    for (var item in queue) {
-      try {
-        final endpoint = item['endpoint'] as String;
-        final method = item['method'] as String;
-        final payload = jsonDecode(item['payload'] as String) as Map<String, dynamic>;
-        final id = item['id'] as int;
-=======
       for (final item in queue) {
         try {
           final endpoint = item['endpoint'] as String;
           final method = item['method'] as String;
           final payload = jsonDecode(item['payload'] as String);
           final id = item['id'] as int;
->>>>>>> 161f72f (ada update baru)
 
           if (method.toUpperCase() == 'POST') {
             await _apiService.dio.post(endpoint, data: payload);

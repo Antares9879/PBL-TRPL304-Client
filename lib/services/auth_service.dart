@@ -48,7 +48,10 @@ class AuthService {
       }
       return {'success': false, 'message': 'Format response tidak sesuai'};
     } on DioException catch (e) {
-      String message = 'Terjadi kesalahan koneksi';
+      final activeUrl = e.requestOptions.baseUrl.isNotEmpty
+          ? e.requestOptions.baseUrl
+          : await ApiService.getActiveBaseUrl();
+      String message = 'Terjadi kesalahan koneksi ke $activeUrl';
       final statusCode = e.response?.statusCode;
       if (e.response != null) {
         if (e.response?.data is Map &&
@@ -62,14 +65,22 @@ class AuthService {
           message = 'Input tidak valid';
         } else if (statusCode == 429) {
           message = 'Terlalu banyak percobaan, coba lagi nanti';
+        } else if (statusCode != null) {
+          message = 'Server mengembalikan HTTP $statusCode dari $activeUrl.';
         }
       } else {
         if (e.type == DioExceptionType.connectionTimeout ||
+            e.type == DioExceptionType.sendTimeout ||
             e.type == DioExceptionType.receiveTimeout) {
-          message = 'Koneksi ke server timeout. Periksa server Laravel.';
-        } else if (e.type == DioExceptionType.connectionError) {
           message =
-              'Gagal terhubung ke backend Laravel. Pastikan backend aktif di port 8000.';
+              'Koneksi ke server timeout ($activeUrl). Periksa koneksi internet Anda.';
+        } else if (e.type == DioExceptionType.badCertificate) {
+          message =
+              'Verifikasi sertifikat SSL/TLS gagal saat menghubungi $activeUrl.';
+        } else if (e.type == DioExceptionType.connectionError ||
+            e.type == DioExceptionType.unknown) {
+          message =
+              'Gagal terhubung ke server API ($activeUrl). Periksa koneksi internet dan pengaturan URL server.';
         }
       }
       return {

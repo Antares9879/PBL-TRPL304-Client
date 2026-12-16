@@ -1,45 +1,112 @@
-import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
-  // Support port 8000 (artisan serve) maupun port 80 (Laragon virtual host domba23.test)
+  static const String productionBaseUrl =
+      'https://pbl-trpl304-server-production.up.railway.app/api/v1';
+  // Preset server lokal untuk pengembangan (port 8000 artisan serve / Laragon)
   static const String emulatorBaseUrl = 'http://10.0.2.2:8000/api/v1';
   static const String laragonBaseUrl = 'http://domba23.test/api/v1';
   static const String localhostBaseUrl = 'http://127.0.0.1:8000/api/v1';
   static const String lanBaseUrl = 'http://192.168.100.2:8000/api/v1';
 
-  static String getDefaultBaseUrl() {
-    if (kIsWeb) {
-      return laragonBaseUrl;
+  static const String _customUrlKey = 'custom_api_base_url';
+  static const String _migratedRailwayKey =
+      'api_default_migrated_to_railway_v1';
+
+  static const Set<String> _legacyLocalUrls = {
+    emulatorBaseUrl,
+    laragonBaseUrl,
+    localhostBaseUrl,
+    lanBaseUrl,
+  };
+
+  static String getDefaultBaseUrl() => productionBaseUrl;
+
+  static bool _isLocalHost(String hostPart) {
+    final lower = hostPart.toLowerCase();
+    return lower.startsWith('localhost') ||
+        lower.startsWith('127.') ||
+        lower.startsWith('10.') ||
+        lower.startsWith('192.168.') ||
+        RegExp(r'^172\.(1[6-9]|2\d|3[01])\.').hasMatch(lower) ||
+        lower.contains('.test') ||
+        lower.contains('.local');
+  }
+
+  /// Menormalkan input URL backend (menambah skema bila kosong, memaksa HTTPS
+  /// untuk host publik, menghapus trailing slash, dan menambahkan `/api/v1`
+  /// jika hanya host root yang diisi).
+  static String normalizeBaseUrl(String url) {
+    var normalized = url.trim();
+    while (normalized.endsWith('/')) {
+      normalized = normalized.substring(0, normalized.length - 1);
     }
-    try {
-      if (Platform.isAndroid) {
-        return emulatorBaseUrl;
+    if (normalized.isEmpty) return '';
+
+    final lowerFull = normalized.toLowerCase();
+    if (lowerFull.startsWith('http://')) {
+      // Host publik (mis. Railway) wajib HTTPS: server me-redirect HTTP -> HTTPS
+      // dengan 301, dan Dio tidak mengikuti redirect untuk request POST.
+      final hostPart = normalized.substring('http://'.length);
+      if (!_isLocalHost(hostPart)) {
+        normalized = 'https://$hostPart';
       }
-      if (Platform.isWindows) {
-        return laragonBaseUrl;
+    } else if (!lowerFull.startsWith('https://')) {
+      normalized =
+          '${_isLocalHost(normalized) ? 'http' : 'https'}://$normalized';
+    }
+
+    final parsed = Uri.tryParse(normalized);
+    if (parsed != null &&
+        parsed.hasAuthority &&
+        (parsed.path.isEmpty || parsed.path == '/')) {
+      normalized = '$normalized/api/v1';
+    }
+    return normalized;
+  }
+
+  static Future<String> _resolveActiveBaseUrl(SharedPreferences prefs) async {
+    final hasMigrated = prefs.getBool(_migratedRailwayKey) == true;
+    final rawCustom = prefs.getString(_customUrlKey);
+
+    if (!hasMigrated) {
+      await prefs.setBool(_migratedRailwayKey, true);
+      if (rawCustom != null && _legacyLocalUrls.contains(rawCustom.trim())) {
+        await prefs.remove(_customUrlKey);
+        return getDefaultBaseUrl();
       }
-    } catch (_) {}
-    return laragonBaseUrl;
+    }
+
+    if (rawCustom != null && rawCustom.isNotEmpty) {
+      final normalized = normalizeBaseUrl(rawCustom);
+      if (normalized.isEmpty || normalized == getDefaultBaseUrl()) {
+        await prefs.remove(_customUrlKey);
+        return getDefaultBaseUrl();
+      }
+      if (normalized != rawCustom) {
+        await prefs.setString(_customUrlKey, normalized);
+      }
+      return normalized;
+    }
+
+    return getDefaultBaseUrl();
   }
 
   static Future<String> getActiveBaseUrl() async {
     final prefs = await SharedPreferences.getInstance();
-    final customUrl = prefs.getString('custom_api_base_url');
-    if (customUrl != null && customUrl.isNotEmpty) {
-      return customUrl;
-    }
-    return getDefaultBaseUrl();
+    return _resolveActiveBaseUrl(prefs);
   }
 
   static Future<void> setCustomBaseUrl(String url) async {
     final prefs = await SharedPreferences.getInstance();
-    if (url.trim().isEmpty) {
-      await prefs.remove('custom_api_base_url');
+    await prefs.setBool(_migratedRailwayKey, true);
+    final normalized = normalizeBaseUrl(url);
+    if (normalized.isEmpty || normalized == getDefaultBaseUrl()) {
+      await prefs.remove(_customUrlKey);
     } else {
-      await prefs.setString('custom_api_base_url', url.trim());
+      await prefs.setString(_customUrlKey, normalized);
     }
   }
 
@@ -51,8 +118,8 @@ class ApiService {
   ApiService() {
     _dio = Dio(BaseOptions(
       baseUrl: getDefaultBaseUrl(),
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 15),
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 25),
       headers: {
         'Accept': 'application/json',
       },
@@ -73,13 +140,7 @@ class ApiService {
       onRequest: (options, handler) async {
         final prefs = await SharedPreferences.getInstance();
         
-        // Cek jika ada custom base URL yang disimpan user (misal IP LAN untuk HP fisik)
-        final customUrl = prefs.getString('custom_api_base_url');
-        if (customUrl != null && customUrl.isNotEmpty) {
-          options.baseUrl = customUrl;
-        } else {
-          options.baseUrl = getDefaultBaseUrl();
-        }
+        options.baseUrl = await _resolveActiveBaseUrl(prefs);
 
         final token = prefs.getString('auth_token');
         if (token != null) {

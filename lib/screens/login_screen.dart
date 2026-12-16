@@ -17,6 +17,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController(text: 'password');
   final _formKey = GlobalKey<FormState>();
   bool _obscurePassword = true;
+  String _activeBaseUrl = ApiService.productionBaseUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadActiveBaseUrl();
+  }
+
+  Future<void> _loadActiveBaseUrl() async {
+    final url = await ApiService.getActiveBaseUrl();
+    if (!mounted) return;
+    setState(() {
+      _activeBaseUrl = url;
+    });
+  }
 
   @override
   void dispose() {
@@ -63,7 +78,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Sesuaikan URL API Laravel backend (folder domba23). Pastikan "php artisan serve" aktif.',
+                'Sesuaikan URL API backend Laravel. Default menggunakan server production Railway.',
                 style: TextStyle(color: AppTheme.textGrey, fontSize: 13),
               ),
               const SizedBox(height: 16),
@@ -71,7 +86,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 controller: urlController,
                 decoration: const InputDecoration(
                   labelText: 'API Base URL',
-                  hintText: 'http://10.0.2.2:8000/api/v1',
+                  hintText: ApiService.productionBaseUrl,
                   prefixIcon: Icon(Icons.link),
                   border: OutlineInputBorder(),
                 ),
@@ -84,16 +99,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 runSpacing: 8,
                 children: [
                   ActionChip(
+                    label: const Text('Production (Railway)'),
+                    onPressed: () => urlController.text = ApiService.productionBaseUrl,
+                  ),
+                  ActionChip(
                     label: const Text('Android Emulator (10.0.2.2)'),
-                    onPressed: () => urlController.text = 'http://10.0.2.2:8000/api/v1',
+                    onPressed: () => urlController.text = ApiService.emulatorBaseUrl,
                   ),
                   ActionChip(
                     label: const Text('Localhost (127.0.0.1)'),
-                    onPressed: () => urlController.text = 'http://127.0.0.1:8000/api/v1',
+                    onPressed: () => urlController.text = ApiService.localhostBaseUrl,
+                  ),
+                  ActionChip(
+                    label: const Text('Laragon (domba23.test)'),
+                    onPressed: () => urlController.text = ApiService.laragonBaseUrl,
                   ),
                   ActionChip(
                     label: const Text('LAN HP Fisik (192.168.100.2)'),
-                    onPressed: () => urlController.text = 'http://192.168.100.2:8000/api/v1',
+                    onPressed: () => urlController.text = ApiService.lanBaseUrl,
                   ),
                 ],
               ),
@@ -103,11 +126,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: ElevatedButton(
                   onPressed: () async {
                     await ApiService.setCustomBaseUrl(urlController.text.trim());
+                    final activeUrl = await ApiService.getActiveBaseUrl();
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (mounted) {
+                      setState(() {
+                        _activeBaseUrl = activeUrl;
+                      });
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Base URL diatur ke: ${urlController.text.trim()}'),
+                          content: Text('Base URL diatur ke: $activeUrl'),
                           backgroundColor: AppTheme.primaryDark,
                         ),
                       );
@@ -144,7 +171,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final error = ref.read(authProvider).error;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error ?? 'Login gagal. Cek koneksi backend Laravel atau gunakan tombol "Masuk Mode Demo".'),
+          content: Text(error ?? 'Login gagal. Cek koneksi server atau gunakan tombol "Masuk Mode Demo".'),
           action: SnackBarAction(
             label: 'Mode Demo',
             textColor: Colors.amberAccent,
@@ -378,34 +405,64 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: 32),
               
-              // Bottom Indicator
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppTheme.tagGreen.withOpacity(0.5),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppTheme.tagGreen,
-                        borderRadius: BorderRadius.circular(8),
+              // Bottom Server Status Indicator (ketuk untuk ubah URL server)
+              InkWell(
+                onTap: _showServerSettingsModal,
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppTheme.tagGreen.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppTheme.tagGreen,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.dns_outlined,
+                          color: AppTheme.primaryDark,
+                          size: 20,
+                        ),
                       ),
-                      child: const Icon(Icons.business_center, color: AppTheme.primaryDark, size: 20),
-                    ),
-                    const SizedBox(width: 16),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Kandang Utama Lembang', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                          Text('Koneksi lokal aktif • 324 Domba terdata', style: TextStyle(fontSize: 12, color: AppTheme.textGrey)),
-                        ],
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _activeBaseUrl == ApiService.productionBaseUrl
+                                  ? 'Server Production Railway'
+                                  : 'Server API Kustom',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
+                            Text(
+                              _activeBaseUrl,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.textGrey,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      const Icon(
+                        Icons.tune,
+                        size: 18,
+                        color: AppTheme.primaryDark,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 24),
