@@ -13,7 +13,7 @@ class PerformaService {
     try {
       await _syncService.processQueue();
     } catch (e) {
-      debugPrint('Error saat sync offline data: $e');
+      if (kDebugMode) debugPrint('Error saat sync offline data: $e');
     }
   }
 
@@ -22,7 +22,7 @@ class PerformaService {
     try {
       return await _syncService.getPendingCount();
     } catch (e) {
-      debugPrint('Error getting pending count: $e');
+      if (kDebugMode) debugPrint('Error getting pending count: $e');
       return 0;
     }
   }

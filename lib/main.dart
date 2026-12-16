@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -43,7 +44,9 @@ class _MyAppState extends ConsumerState<MyApp> {
     _connectivityService.onSyncSuccess = (syncedCount) {
       if (mounted && syncedCount > 0) {
         // Bisa ditampilkan sebagai toast/notification global jika diinginkan
-        debugPrint('🎉 Background sync berhasil: $syncedCount data');
+        if (kDebugMode) {
+          debugPrint('🎉 Background sync berhasil: $syncedCount data');
+        }
       }
     };
     

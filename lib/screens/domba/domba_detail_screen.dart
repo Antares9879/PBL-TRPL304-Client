@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../../theme/app_theme.dart';
@@ -61,7 +62,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
       // Refresh pending count setelah sync
       await _checkPendingSync();
     } catch (e) {
-      debugPrint('Error sync offline performa: $e');
+      if (kDebugMode) debugPrint('Error sync offline performa: $e');
     }
   }
 
@@ -72,7 +73,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
         setState(() => _pendingSyncCount = count);
       }
     } catch (e) {
-      debugPrint('Error checking pending sync: $e');
+      if (kDebugMode) debugPrint('Error checking pending sync: $e');
     }
   }
 

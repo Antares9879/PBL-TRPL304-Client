@@ -43,7 +43,7 @@ class ConnectivityService {
       final results = await _connectivity.checkConnectivity();
       _handleConnectivityChange(results);
     } catch (e) {
-      debugPrint('Error checking initial connectivity: $e');
+      if (kDebugMode) debugPrint('Error checking initial connectivity: $e');
     }
   }
 
@@ -54,7 +54,7 @@ class ConnectivityService {
     
     if (isOnline && _wasOffline) {
       // Baru saja kembali online setelah offline
-      debugPrint('📡 Koneksi kembali online, memulai sync...');
+      if (kDebugMode) debugPrint('📡 Koneksi kembali online, memulai sync...');
       _triggerSync();
     }
     
@@ -75,11 +75,11 @@ class ConnectivityService {
       final syncedCount = await _syncService.processQueueWithCount();
       
       if (syncedCount > 0) {
-        debugPrint('✅ $syncedCount data berhasil disinkronkan');
+        if (kDebugMode) debugPrint('✅ $syncedCount data berhasil disinkronkan');
         onSyncSuccess?.call(syncedCount);
       }
     } catch (e) {
-      debugPrint('❌ Error saat auto-sync: $e');
+      if (kDebugMode) debugPrint('❌ Error saat auto-sync: $e');
     }
   }
 
@@ -90,7 +90,7 @@ class ConnectivityService {
       return results.isNotEmpty && 
              !results.every((r) => r == ConnectivityResult.none);
     } catch (e) {
-      debugPrint('Error checking connectivity: $e');
+      if (kDebugMode) debugPrint('Error checking connectivity: $e');
       return false;
     }
   }
@@ -100,7 +100,7 @@ class ConnectivityService {
     try {
       return await _syncService.processQueueWithCount();
     } catch (e) {
-      debugPrint('Error manual sync: $e');
+      if (kDebugMode) debugPrint('Error manual sync: $e');
       return 0;
     }
   }
