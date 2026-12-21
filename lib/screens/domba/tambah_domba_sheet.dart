@@ -216,7 +216,7 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
     // Payload persis mengikuti kontrak POST /domba — tanpa sire_id/dam_id.
     final payload = <String, dynamic>{
       'tag_id': _tagCtrl.text.trim(),
-      'nama': _namaCtrl.text.trim(),
+      if (_namaCtrl.text.trim().isNotEmpty) 'nama': _namaCtrl.text.trim(),
       'jenis_kelamin': _jenisKelamin,
       'tanggal_lahir': _isoDate(_tanggalLahir!),
       if (_ras != null) 'ras': _ras,
@@ -543,7 +543,7 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _label('Nama Domba', required: true),
+        _label('Nama Domba'),
         TextFormField(
           key: const Key('tambah_domba_nama'),
           controller: _namaCtrl,
@@ -559,7 +559,6 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
                     onPressed: _namaCtrl.clear,
                   ),
           ),
-          validator: (v) => (v == null || v.trim().isEmpty) ? 'Nama domba wajib diisi' : null,
         ),
       ],
     );
