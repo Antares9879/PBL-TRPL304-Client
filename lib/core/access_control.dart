@@ -2,6 +2,7 @@
 /// 
 /// File ini mendefinisikan permission dan access control untuk setiap role
 /// berdasarkan kontrak API yang didefinisikan di docs/kontrak-api-smart-breeding.md
+library;
 
 class AccessControl {
   static const String roleAdmin = 'admin';

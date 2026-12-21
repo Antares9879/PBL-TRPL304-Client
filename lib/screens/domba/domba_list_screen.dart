@@ -103,7 +103,7 @@ class _DombaListScreenState extends ConsumerState<DombaListScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(12),
-                            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2))],
+                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 2))],
                           ),
                           child: const Icon(Icons.refresh, color: AppTheme.textDark),
                         ),
@@ -182,7 +182,7 @@ class _DombaListScreenState extends ConsumerState<DombaListScreen> {
                                 decoration: BoxDecoration(
                                   color: Colors.white,
                                   borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: AppTheme.primaryDark.withOpacity(0.1)),
+                                  border: Border.all(color: AppTheme.primaryDark.withValues(alpha: 0.1)),
                                 ),
                                 child: const Row(
                                   children: [
@@ -335,7 +335,7 @@ class _DombaListScreenState extends ConsumerState<DombaListScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
+            color: Colors.black.withValues(alpha: 0.02),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),

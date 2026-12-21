@@ -5,7 +5,6 @@ import '../../models/domba_model.dart';
 import '../../services/domba_service.dart';
 import '../../theme/app_theme.dart';
 import '../../core/access_control.dart';
-import '../../providers/auth_provider.dart';
 import '../../widgets/role_based_widget.dart';
 
 class VerifikasiEntriScreen extends ConsumerStatefulWidget {

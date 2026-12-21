@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+
 import '../../theme/app_theme.dart';
 import '../../models/domba_model.dart';
 import '../../models/performa_model.dart';
@@ -31,7 +32,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
   UserModel? _currentUser;
   bool _isLoadingUser = true;
   DombaModel? _currentDomba;
-  
+
   // Pedigree state
   PedigreeResponse? _pedigreeData;
   bool _isLoadingPedigree = false;
@@ -41,7 +42,6 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
 
   // Offline sync state
   int _pendingSyncCount = 0;
-  bool _isLoadingSync = false;
 
   @override
   void initState() {
@@ -74,81 +74,6 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
       }
     } catch (e) {
       if (kDebugMode) debugPrint('Error checking pending sync: $e');
-    }
-  }
-
-  Future<void> _manualSync() async {
-    if (_isLoadingSync) return;
-    
-    setState(() => _isLoadingSync = true);
-    
-    try {
-      await _performaService.syncOfflineData();
-      await _checkPendingSync();
-      
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                Container(
-                  width: 4,
-                  height: 20,
-                  decoration: BoxDecoration(
-                    color: _pendingSyncCount == 0 ? Colors.green : Colors.orange,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(_pendingSyncCount == 0 
-                    ? 'Semua data sudah tersinkronkan' 
-                    : 'Masih ada $_pendingSyncCount data menunggu'),
-                ),
-                Icon(
-                  _pendingSyncCount == 0 ? Icons.check_circle : Icons.pending,
-                  size: 20,
-                  color: _pendingSyncCount == 0 ? Colors.green : Colors.orange,
-                ),
-              ],
-            ),
-            backgroundColor: Colors.white,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-        );
-        // Refresh data performa
-        _loadPerformaData();
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                Container(
-                  width: 4,
-                  height: 20,
-                  decoration: BoxDecoration(
-                    color: Colors.red,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(child: Text('Gagal sinkronisasi: $e')),
-                const Icon(Icons.error, size: 20, color: Colors.red),
-              ],
-            ),
-            backgroundColor: Colors.white,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoadingSync = false);
-      }
     }
   }
 
@@ -185,7 +110,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
       arah: _pedigreeArah,
       kedalaman: _pedigreeKedalaman,
     );
-    
+
     if (mounted) {
       if (res['success'] == true) {
         setState(() {
@@ -229,7 +154,8 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
     try {
       final birthDate = DateTime.parse(birthDateStr);
       final now = DateTime.now();
-      int months = (now.year - birthDate.year) * 12 + now.month - birthDate.month;
+      int months =
+          (now.year - birthDate.year) * 12 + now.month - birthDate.month;
       if (now.day < birthDate.day) months--;
       if (months < 0) return 'Baru lahir';
       final years = months ~/ 12;
@@ -246,21 +172,19 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
   Future<void> _handlePedigreeNodeTap(int dombaId) async {
     // Fetch domba data by ID
     final res = await _dombaService.getDetailDomba(dombaId);
-    
+
     if (res['success'] == true && mounted) {
       final dombaData = res['data'] as DombaModel;
-      
+
       // Navigate to new DombaDetailScreen with the selected domba
       // Set initialTabIndex to 0 (Biodata tab) - which is the default
       await Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => DombaDetailScreen(
-            domba: dombaData,
-          ),
+          builder: (context) => DombaDetailScreen(domba: dombaData),
         ),
       );
-      
+
       // Refresh data when coming back
       _loadPedigreeData();
       _loadPerformaData();
@@ -268,7 +192,9 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
       // Show error snackbar if failed to fetch domba
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal memuat data domba: ${res['message'] ?? 'Unknown error'}'),
+          content: Text(
+            'Gagal memuat data domba: ${res['message'] ?? 'Unknown error'}',
+          ),
           backgroundColor: Colors.red,
         ),
       );
@@ -284,7 +210,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
     final isFemale = gender.toLowerCase() == 'betina';
     final statusVerifikasi = _currentDomba?.statusVerifikasi ?? 'pending';
     final isVerified = statusVerifikasi.toLowerCase() == 'terverifikasi';
-    
+
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(
@@ -297,8 +223,22 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('SMART BREEDING DOMBA', style: TextStyle(color: AppTheme.primaryDark, fontSize: 10, fontWeight: FontWeight.bold)),
-            Text('Detail & Tracking Domba', style: TextStyle(color: AppTheme.textDark, fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(
+              'SMART BREEDING DOMBA',
+              style: TextStyle(
+                color: AppTheme.primaryDark,
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            Text(
+              'Detail & Tracking Domba',
+              style: TextStyle(
+                color: AppTheme.textDark,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ],
         ),
         actions: [
@@ -308,7 +248,10 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
               padding: const EdgeInsets.only(right: 8),
               child: Center(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.orange.shade100,
                     borderRadius: BorderRadius.circular(16),
@@ -317,7 +260,11 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.cloud_upload, size: 14, color: Colors.orange.shade700),
+                      Icon(
+                        Icons.cloud_upload,
+                        size: 14,
+                        color: Colors.orange.shade700,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         '$_pendingSyncCount pending',
@@ -362,7 +309,11 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                   value: 'edit_domba',
                   child: Row(
                     children: [
-                      Icon(Icons.edit_outlined, size: 20, color: AppTheme.primaryDark),
+                      Icon(
+                        Icons.edit_outlined,
+                        size: 20,
+                        color: AppTheme.primaryDark,
+                      ),
                       SizedBox(width: 12),
                       Text('Edit Data Domba'),
                     ],
@@ -374,7 +325,10 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                     children: [
                       Icon(Icons.block, size: 20, color: Colors.red),
                       SizedBox(width: 12),
-                      Text('Nonaktifkan Domba', style: TextStyle(color: Colors.red)),
+                      Text(
+                        'Nonaktifkan Domba',
+                        style: TextStyle(color: Colors.red),
+                      ),
                     ],
                   ),
                 ),
@@ -391,186 +345,276 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(20.0),
           child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Top Badge
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: AppTheme.tagGreen, borderRadius: BorderRadius.circular(12)),
-                  child: const Icon(Icons.badge_outlined, size: 20, color: AppTheme.primaryDark),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('REGISTRY TERNAK DATABASE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.primaryDark)),
-                    Text(
-                      'Individu $gender Dewasa ($ras)',
-                      style: const TextStyle(fontSize: 12, color: AppTheme.textGrey),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            
-            // Header Card
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE8F1E8),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Top Badge
+              Row(
                 children: [
-                  Row(
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.tagGreen,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.badge_outlined,
+                      size: 20,
+                      color: AppTheme.primaryDark,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Stack(
-                        children: [
-                          CircleAvatar(
-                            radius: 32,
-                            backgroundColor: AppTheme.tagGreen.withValues(alpha: 0.4),
-                            child: const Icon(Icons.pets, size: 32, color: AppTheme.primaryDark),
-                          ),
-                          Positioned(
-                            bottom: 0,
-                            right: 0,
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: const BoxDecoration(color: AppTheme.primaryDark, shape: BoxShape.circle),
-                              child: Icon(isFemale ? Icons.female : Icons.male, size: 12, color: Colors.white),
-                            ),
-                          ),
-                        ],
+                      const Text(
+                        'REGISTRY TERNAK DATABASE',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.primaryDark,
+                        ),
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    name,
-                                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, fontFamily: 'Georgia', color: AppTheme.textDark),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(color: AppTheme.tagGreen, borderRadius: BorderRadius.circular(12)),
-                                  child: Text(ras, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.primaryDark)),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Text('$tagId • $gender • Kandang: ${_currentDomba?.kandang ?? "-"}', style: const TextStyle(fontSize: 13, color: AppTheme.textDark)),
-                          ],
+                      Text(
+                        'Individu $gender Dewasa ($ras)',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.textGrey,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: isVerified ? AppTheme.tagGreen : AppTheme.tagRed,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Row(
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // Header Card
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8F1E8),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Stack(
                           children: [
-                            Icon(Icons.circle, size: 8, color: isVerified ? AppTheme.primaryDark : Colors.red.shade900),
-                            const SizedBox(width: 6),
-                            Text(
-                              isVerified ? 'Terverifikasi' : 'Pending Verifikasi',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: isVerified ? AppTheme.primaryDark : Colors.red.shade900,
+                            CircleAvatar(
+                              radius: 32,
+                              backgroundColor: AppTheme.tagGreen.withValues(
+                                alpha: 0.4,
+                              ),
+                              child: const Icon(
+                                Icons.pets,
+                                size: 32,
+                                color: AppTheme.primaryDark,
+                              ),
+                            ),
+                            Positioned(
+                              bottom: 0,
+                              right: 0,
+                              child: Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: const BoxDecoration(
+                                  color: AppTheme.primaryDark,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  isFemale ? Icons.female : Icons.male,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(16)),
-                        child: Text(
-                          _currentDomba?.status.replaceAll('_', ' ').toUpperCase() ?? 'AKTIF',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textDark),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      name,
+                                      style: const TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.bold,
+                                        fontFamily: 'Georgia',
+                                        color: AppTheme.textDark,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.tagGreen,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      ras,
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppTheme.primaryDark,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '$tagId • $gender • Kandang: ${_currentDomba?.kandang ?? "-"}',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppTheme.textDark,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            
-            // Tabs
-            Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFFE8F1E8),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  _buildTab('Biodata', 0),
-                  _buildTab('Pedigree', 1),
-                  _buildTab('Tracking Bobot (${_riwayatPerforma.length})', 2),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            
-            // Tab Content
-            if (_selectedTabIndex == 0) _buildBiodataTab(),
-            if (_selectedTabIndex == 1) _buildPedigreeTab(),
-            if (_selectedTabIndex == 2) _buildPerformaTab(),
-            
-            const SizedBox(height: 24),
-            
-            // Action Buttons
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () => _showTambahPerformaModal(context),
-                icon: const Icon(Icons.add_circle_outline),
-                label: const Text('Input Data Tracking / Timbangan Baru', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ),
-            
-            // Pull to refresh hint
-            const SizedBox(height: 32),
-            Center(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.swipe_down, size: 16, color: Colors.grey.shade400),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Tarik ke bawah untuk menyinkronkan data',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.grey.shade500,
-                      fontStyle: FontStyle.italic,
+                      ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isVerified
+                                ? AppTheme.tagGreen
+                                : AppTheme.tagRed,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.circle,
+                                size: 8,
+                                color: isVerified
+                                    ? AppTheme.primaryDark
+                                    : Colors.red.shade900,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                isVerified
+                                    ? 'Terverifikasi'
+                                    : 'Pending Verifikasi',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: isVerified
+                                      ? AppTheme.primaryDark
+                                      : Colors.red.shade900,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.8),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(
+                            _currentDomba?.status
+                                    .replaceAll('_', ' ')
+                                    .toUpperCase() ??
+                                'AKTIF',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.textDark,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 20),
-          ],
+              const SizedBox(height: 20),
+
+              // Tabs
+              Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8F1E8),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    _buildTab('Biodata', 0),
+                    _buildTab('Pedigree', 1),
+                    _buildTab('Tracking Bobot (${_riwayatPerforma.length})', 2),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // Tab Content
+              if (_selectedTabIndex == 0) _buildBiodataTab(),
+              if (_selectedTabIndex == 1) _buildPedigreeTab(),
+              if (_selectedTabIndex == 2) _buildPerformaTab(),
+
+              const SizedBox(height: 24),
+
+              // Action Buttons
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () => _showTambahPerformaModal(context),
+                  icon: const Icon(Icons.add_circle_outline),
+                  label: const Text(
+                    'Input Data Tracking / Timbangan Baru',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+
+              // Pull to refresh hint
+              const SizedBox(height: 32),
+              Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.swipe_down,
+                      size: 16,
+                      color: Colors.grey.shade400,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Tarik ke bawah untuk menyinkronkan data',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey.shade500,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -585,7 +629,14 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
           decoration: BoxDecoration(
             color: isSelected ? Colors.white : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
-            boxShadow: isSelected ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4)] : null,
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 4,
+                    ),
+                  ]
+                : null,
           ),
           child: Text(
             title,
@@ -603,9 +654,15 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
 
   Widget _buildBiodataTab() {
     final ageStr = _formatAge(_currentDomba?.tanggalLahir);
-    final lahirStr = _currentDomba?.tanggalLahir != null ? '${_currentDomba!.tanggalLahir} ($ageStr)' : '-';
-    final latestBeratEntry = _riwayatPerforma.where((p) => p.berat != null).firstOrNull;
-    final latestWeight = latestBeratEntry != null ? '${latestBeratEntry.berat} kg' : '-';
+    final lahirStr = _currentDomba?.tanggalLahir != null
+        ? '${_currentDomba!.tanggalLahir} ($ageStr)'
+        : '-';
+    final latestBeratEntry = _riwayatPerforma
+        .where((p) => p.berat != null)
+        .firstOrNull;
+    final latestWeight = latestBeratEntry != null
+        ? '${latestBeratEntry.berat} kg'
+        : '-';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -617,21 +674,37 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
               children: [
                 Icon(Icons.info_outline, size: 20),
                 SizedBox(width: 8),
-                Text('Informasi Dasar', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text(
+                  'Informasi Dasar',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
               ],
             ),
             if (_isAdmin)
               TextButton.icon(
                 onPressed: _showEditDombaSheet,
                 icon: const Icon(Icons.edit_outlined, size: 16),
-                label: const Text('Edit Data', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                label: const Text(
+                  'Edit Data',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                ),
                 style: TextButton.styleFrom(
                   foregroundColor: AppTheme.primaryDark,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                 ),
               )
             else
-              Text('DB ID: #${_currentDomba?.id ?? "-"}', style: const TextStyle(fontSize: 12, color: AppTheme.textGrey, fontWeight: FontWeight.bold)),
+              Text(
+                'DB ID: #${_currentDomba?.id ?? "-"}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.textGrey,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
           ],
         ),
         const SizedBox(height: 16),
@@ -639,12 +712,29 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
         const Divider(color: AppTheme.tagGrey),
         _buildInfoRow('Ras Ternak', _currentDomba?.ras ?? '-'),
         const Divider(color: AppTheme.tagGrey),
-        _buildInfoRow('Lokasi Kandang', _currentDomba?.kandang ?? 'Belum ditentukan'),
+        _buildInfoRow(
+          'Lokasi Kandang',
+          _currentDomba?.kandang ?? 'Belum ditentukan',
+        ),
         const Divider(color: AppTheme.tagGrey),
-        _buildInfoRow('Pejantan (Sire ID)', _currentDomba?.sireId != null ? 'Sire #${_currentDomba!.sireId}' : (_currentDomba?.isFoundationStock == true ? 'Foundation Stock' : 'Belum tercatat')),
+        _buildInfoRow(
+          'Pejantan (Sire ID)',
+          _currentDomba?.sireId != null
+              ? 'Sire #${_currentDomba!.sireId}'
+              : (_currentDomba?.isFoundationStock == true
+                    ? 'Foundation Stock'
+                    : 'Belum tercatat'),
+        ),
         const Divider(color: AppTheme.tagGrey),
-        _buildInfoRow('Indukan (Dam ID)', _currentDomba?.damId != null ? 'Dam #${_currentDomba!.damId}' : (_currentDomba?.isFoundationStock == true ? 'Foundation Stock' : 'Belum tercatat')),
-        
+        _buildInfoRow(
+          'Indukan (Dam ID)',
+          _currentDomba?.damId != null
+              ? 'Dam #${_currentDomba!.damId}'
+              : (_currentDomba?.isFoundationStock == true
+                    ? 'Foundation Stock'
+                    : 'Belum tercatat'),
+        ),
+
         const SizedBox(height: 32),
         const Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -653,7 +743,10 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
               children: [
                 Icon(Icons.show_chart, size: 20),
                 SizedBox(width: 8),
-                Text('Ringkasan Tracking', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text(
+                  'Ringkasan Tracking',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
               ],
             ),
           ],
@@ -661,9 +754,17 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
         const SizedBox(height: 16),
         Row(
           children: [
-            _buildPerformaCard(latestWeight, 'Bobot Terakhir', Icons.scale_outlined),
+            _buildPerformaCard(
+              latestWeight,
+              'Bobot Terakhir',
+              Icons.scale_outlined,
+            ),
             const SizedBox(width: 12),
-            _buildPerformaCard('${_riwayatPerforma.length}x', 'Total Timbang', Icons.assignment_outlined),
+            _buildPerformaCard(
+              '${_riwayatPerforma.length}x',
+              'Total Timbang',
+              Icons.assignment_outlined,
+            ),
           ],
         ),
       ],
@@ -696,9 +797,15 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
           children: [
             Icon(icon, size: 20, color: AppTheme.primaryDark),
             const SizedBox(height: 12),
-            Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(
+              value,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 4),
-            Text(label, style: const TextStyle(fontSize: 10, color: AppTheme.textGrey)),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 10, color: AppTheme.textGrey),
+            ),
           ],
         ),
       ),
@@ -747,7 +854,10 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
           children: [
             Icon(Icons.account_tree, size: 48, color: AppTheme.textGrey),
             SizedBox(height: 12),
-            Text('Data pedigree tidak tersedia.', style: TextStyle(color: AppTheme.textGrey)),
+            Text(
+              'Data pedigree tidak tersedia.',
+              style: TextStyle(color: AppTheme.textGrey),
+            ),
           ],
         ),
       );
@@ -759,7 +869,10 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Silsilah (Pedigree)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const Text(
+              'Silsilah (Pedigree)',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
             PopupMenuButton<String>(
               icon: const Icon(Icons.tune, size: 20),
               tooltip: 'Atur tampilan pedigree',
@@ -771,7 +884,9 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                   _loadPedigreeData();
                 } else if (value.startsWith('depth_')) {
                   setState(() {
-                    _pedigreeKedalaman = int.parse(value.replaceFirst('depth_', ''));
+                    _pedigreeKedalaman = int.parse(
+                      value.replaceFirst('depth_', ''),
+                    );
                   });
                   _loadPedigreeData();
                 }
@@ -779,13 +894,19 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
               itemBuilder: (context) => [
                 const PopupMenuItem(
                   enabled: false,
-                  child: Text('Arah Pedigree:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  child: Text(
+                    'Arah Pedigree:',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
                 ),
                 PopupMenuItem(
                   value: 'arah_leluhur',
                   child: Row(
                     children: [
-                      Icon(_pedigreeArah == 'leluhur' ? Icons.check : null, size: 16),
+                      Icon(
+                        _pedigreeArah == 'leluhur' ? Icons.check : null,
+                        size: 16,
+                      ),
                       const SizedBox(width: 8),
                       const Text('Leluhur (Ancestors)'),
                     ],
@@ -795,7 +916,10 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                   value: 'arah_keturunan',
                   child: Row(
                     children: [
-                      Icon(_pedigreeArah == 'keturunan' ? Icons.check : null, size: 16),
+                      Icon(
+                        _pedigreeArah == 'keturunan' ? Icons.check : null,
+                        size: 16,
+                      ),
                       const SizedBox(width: 8),
                       const Text('Keturunan (Descendants)'),
                     ],
@@ -804,18 +928,26 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                 const PopupMenuDivider(),
                 const PopupMenuItem(
                   enabled: false,
-                  child: Text('Kedalaman:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                ),
-                ...List.generate(6, (i) => i + 1).map((depth) => PopupMenuItem(
-                  value: 'depth_$depth',
-                  child: Row(
-                    children: [
-                      Icon(_pedigreeKedalaman == depth ? Icons.check : null, size: 16),
-                      const SizedBox(width: 8),
-                      Text('$depth Generasi'),
-                    ],
+                  child: Text(
+                    'Kedalaman:',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                   ),
-                )),
+                ),
+                ...List.generate(6, (i) => i + 1).map(
+                  (depth) => PopupMenuItem(
+                    value: 'depth_$depth',
+                    child: Row(
+                      children: [
+                        Icon(
+                          _pedigreeKedalaman == depth ? Icons.check : null,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 8),
+                        Text('$depth Generasi'),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ],
@@ -869,7 +1001,10 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
               const Icon(Icons.error_outline, color: Colors.red),
               const SizedBox(height: 8),
               Text('Gagal memuat tracking data: $_errorPerforma'),
-              TextButton(onPressed: _loadPerformaData, child: const Text('Coba Lagi')),
+              TextButton(
+                onPressed: _loadPerformaData,
+                child: const Text('Coba Lagi'),
+              ),
             ],
           ),
         ),
@@ -888,9 +1023,15 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
           children: [
             Icon(Icons.scale, size: 48, color: AppTheme.textGrey),
             SizedBox(height: 12),
-            Text('Belum ada riwayat timbangan di database untuk domba ini.', style: TextStyle(color: AppTheme.textGrey)),
+            Text(
+              'Belum ada riwayat timbangan di database untuk domba ini.',
+              style: TextStyle(color: AppTheme.textGrey),
+            ),
             SizedBox(height: 4),
-            Text('Klik tombol di bawah untuk mencatat timbangan pertama.', style: TextStyle(fontSize: 12, color: AppTheme.primaryDark)),
+            Text(
+              'Klik tombol di bawah untuk mencatat timbangan pertama.',
+              style: TextStyle(fontSize: 12, color: AppTheme.primaryDark),
+            ),
           ],
         ),
       );
@@ -902,8 +1043,14 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Histori Tracking Live', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            Text('${_riwayatPerforma.length} Pencatatan', style: const TextStyle(fontSize: 12, color: AppTheme.textGrey)),
+            const Text(
+              'Histori Tracking Live',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            Text(
+              '${_riwayatPerforma.length} Pencatatan',
+              style: const TextStyle(fontSize: 12, color: AppTheme.textGrey),
+            ),
           ],
         ),
         const SizedBox(height: 16),
@@ -912,15 +1059,15 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
             if (p.berat != null) 'Bobot: ${p.berat} kg',
             if (p.bcsScore != null) 'BCS: ${p.bcsScore}',
           ];
-          final title = titleParts.isNotEmpty ? titleParts.join(' • ') : 'Catatan Kesehatan';
+          final title = titleParts.isNotEmpty
+              ? titleParts.join(' • ')
+              : 'Catatan Kesehatan';
           final subtitle = p.catatanKesehatan?.isNotEmpty == true
               ? p.catatanKesehatan!
-              : (p.bcsScore != null ? 'Skor kondisi tubuh ${p.bcsScore}/5' : 'Kondisi normal');
-          return _buildHistoriRecord(
-            p.tanggalCatat,
-            title,
-            subtitle,
-          );
+              : (p.bcsScore != null
+                    ? 'Skor kondisi tubuh ${p.bcsScore}/5'
+                    : 'Kondisi normal');
+          return _buildHistoriRecord(p.tanggalCatat, title, subtitle);
         }),
       ],
     );
@@ -942,13 +1089,32 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                Text(subtitle, style: const TextStyle(fontSize: 11, color: AppTheme.textGrey)),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppTheme.textGrey,
+                  ),
+                ),
               ],
             ),
           ),
-          Text(date, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.primaryDark)),
+          Text(
+            date,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.primaryDark,
+            ),
+          ),
         ],
       ),
     );
@@ -986,7 +1152,11 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
               children: [
                 Text(
                   'Input Performa: ${_currentDomba!.nama}',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textDark),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textDark,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 const Text(
@@ -1003,7 +1173,9 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                         : null;
                     final firstDate = birth ?? DateTime(2015);
                     final lastDate = now.add(const Duration(days: 1));
-                    final initial = selectedDate.isBefore(firstDate) ? firstDate : selectedDate;
+                    final initial = selectedDate.isBefore(firstDate)
+                        ? firstDate
+                        : selectedDate;
                     final picked = await showDatePicker(
                       context: ctx,
                       initialDate: initial.isAfter(lastDate) ? now : initial,
@@ -1025,7 +1197,9 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: beratCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Berat Badan (kg)',
                     hintText: 'Contoh: 35.5 (0,5 - 200)',
@@ -1035,7 +1209,9 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: bcsCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'BCS Score (1.0 - 5.0)',
                     hintText: 'Contoh: 3.5',
@@ -1058,14 +1234,24 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                   onPressed: isSubmitting
                       ? null
                       : () async {
-                          final beratText = beratCtrl.text.trim().replaceAll(',', '.');
-                          final bcsText = bcsCtrl.text.trim().replaceAll(',', '.');
+                          final beratText = beratCtrl.text.trim().replaceAll(
+                            ',',
+                            '.',
+                          );
+                          final bcsText = bcsCtrl.text.trim().replaceAll(
+                            ',',
+                            '.',
+                          );
                           final catatanText = catatanCtrl.text.trim();
 
-                          if (beratText.isEmpty && bcsText.isEmpty && catatanText.isEmpty) {
+                          if (beratText.isEmpty &&
+                              bcsText.isEmpty &&
+                              catatanText.isEmpty) {
                             ScaffoldMessenger.of(ctx).showSnackBar(
                               const SnackBar(
-                                content: Text('Isi minimal salah satu: Berat Badan, BCS Score, atau Catatan Kesehatan.'),
+                                content: Text(
+                                  'Isi minimal salah satu: Berat Badan, BCS Score, atau Catatan Kesehatan.',
+                                ),
                               ),
                             );
                             return;
@@ -1076,7 +1262,11 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                             berat = double.tryParse(beratText);
                             if (berat == null || berat < 0.5 || berat > 200) {
                               ScaffoldMessenger.of(ctx).showSnackBar(
-                                const SnackBar(content: Text('Berat harus berupa angka antara 0.5 - 200 kg')),
+                                const SnackBar(
+                                  content: Text(
+                                    'Berat harus berupa angka antara 0.5 - 200 kg',
+                                  ),
+                                ),
                               );
                               return;
                             }
@@ -1088,7 +1278,11 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                             bcs = double.tryParse(bcsText);
                             if (bcs == null || bcs < 1.0 || bcs > 5.0) {
                               ScaffoldMessenger.of(ctx).showSnackBar(
-                                const SnackBar(content: Text('BCS Score harus antara 1.0 - 5.0')),
+                                const SnackBar(
+                                  content: Text(
+                                    'BCS Score harus antara 1.0 - 5.0',
+                                  ),
+                                ),
                               );
                               return;
                             }
@@ -1104,12 +1298,15 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                             'client_uuid': clientUuid,
                             'domba_id': widget.domba!.id,
                             'tanggal_catat': isoDate(selectedDate),
-                            if (berat != null) 'berat': berat,
-                            if (bcs != null) 'bcs_score': bcs,
-                            if (catatanText.isNotEmpty) 'catatan_kesehatan': catatanText,
+                            'berat': ?berat,
+                            'bcs_score': ?bcs,
+                            if (catatanText.isNotEmpty)
+                              'catatan_kesehatan': catatanText,
                           };
 
-                          final res = await _performaService.tambahPerforma(requestData);
+                          final res = await _performaService.tambahPerforma(
+                            requestData,
+                          );
 
                           if (!ctx.mounted) return;
                           Navigator.pop(ctx);
@@ -1125,8 +1322,12 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                                         width: 4,
                                         height: 20,
                                         decoration: BoxDecoration(
-                                          color: isOffline ? Colors.orange : Colors.green,
-                                          borderRadius: BorderRadius.circular(2),
+                                          color: isOffline
+                                              ? Colors.orange
+                                              : Colors.green,
+                                          borderRadius: BorderRadius.circular(
+                                            2,
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(width: 12),
@@ -1135,20 +1336,30 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                                           isOffline
                                               ? 'Data performa tersimpan offline dan akan dikirim saat online'
                                               : 'Data performa berhasil tersimpan ke database',
-                                          style: const TextStyle(color: AppTheme.textDark),
+                                          style: const TextStyle(
+                                            color: AppTheme.textDark,
+                                          ),
                                         ),
                                       ),
                                       Icon(
-                                        isOffline ? Icons.cloud_off : Icons.check_circle,
+                                        isOffline
+                                            ? Icons.cloud_off
+                                            : Icons.check_circle,
                                         size: 20,
-                                        color: isOffline ? Colors.orange : Colors.green,
+                                        color: isOffline
+                                            ? Colors.orange
+                                            : Colors.green,
                                       ),
                                     ],
                                   ),
                                   backgroundColor: Colors.white,
                                   behavior: SnackBarBehavior.floating,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                  duration: Duration(seconds: isOffline ? 4 : 2),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  duration: Duration(
+                                    seconds: isOffline ? 4 : 2,
+                                  ),
                                 ),
                               );
                               // Proses antrean offline jika ada & refresh pending count
@@ -1164,22 +1375,32 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                                         height: 20,
                                         decoration: BoxDecoration(
                                           color: Colors.red,
-                                          borderRadius: BorderRadius.circular(2),
+                                          borderRadius: BorderRadius.circular(
+                                            2,
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(width: 12),
                                       Expanded(
                                         child: Text(
                                           'Gagal menyimpan: ${res['message']}',
-                                          style: const TextStyle(color: AppTheme.textDark),
+                                          style: const TextStyle(
+                                            color: AppTheme.textDark,
+                                          ),
                                         ),
                                       ),
-                                      const Icon(Icons.error, size: 20, color: Colors.red),
+                                      const Icon(
+                                        Icons.error,
+                                        size: 20,
+                                        color: Colors.red,
+                                      ),
                                     ],
                                   ),
                                   backgroundColor: Colors.white,
                                   behavior: SnackBarBehavior.floating,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
                                 ),
                               );
                             }
@@ -1187,13 +1408,18 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                         },
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size(double.infinity, 48),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   child: isSubmitting
                       ? const SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
                       : const Text('Simpan ke Database'),
                 ),
@@ -1303,7 +1529,11 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                       Expanded(
                         child: Text(
                           'Perhatian:',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.red),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.red,
+                          ),
                         ),
                       ),
                     ],
@@ -1341,15 +1571,17 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
             onPressed: () async {
               final navigator = Navigator.of(context);
               final scaffoldMessenger = ScaffoldMessenger.of(context);
-              
+
               Navigator.pop(ctx);
-              
+
               // Show confirmation
               final confirm = await showDialog<bool>(
                 context: context,
                 builder: (ctx) => AlertDialog(
                   title: const Text('Konfirmasi'),
-                  content: const Text('Apakah Anda yakin ingin menonaktifkan domba ini?'),
+                  content: const Text(
+                    'Apakah Anda yakin ingin menonaktifkan domba ini?',
+                  ),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(ctx, false),
@@ -1374,7 +1606,8 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                 showDialog(
                   context: context,
                   barrierDismissible: false,
-                  builder: (ctx) => const Center(child: CircularProgressIndicator()),
+                  builder: (ctx) =>
+                      const Center(child: CircularProgressIndicator()),
                 );
               }
 
@@ -1386,7 +1619,7 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
 
               if (mounted) {
                 navigator.pop(); // Close loading
-                
+
                 if (result['success'] == true) {
                   scaffoldMessenger.showSnackBar(
                     const SnackBar(
@@ -1399,7 +1632,9 @@ class _DombaDetailScreenState extends State<DombaDetailScreen> {
                 } else {
                   scaffoldMessenger.showSnackBar(
                     SnackBar(
-                      content: Text('Gagal menonaktifkan: ${result['message']}'),
+                      content: Text(
+                        'Gagal menonaktifkan: ${result['message']}',
+                      ),
                       backgroundColor: Colors.red,
                     ),
                   );
