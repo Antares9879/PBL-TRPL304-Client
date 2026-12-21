@@ -6,7 +6,7 @@ class GrandparentConnectorPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = AppTheme.primaryDark.withOpacity(0.3)
+      ..color = AppTheme.primaryDark.withValues(alpha: 0.3)
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
 
@@ -52,7 +52,7 @@ class ParentConnectorPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = AppTheme.primaryDark.withOpacity(0.3)
+      ..color = AppTheme.primaryDark.withValues(alpha: 0.3)
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
 
@@ -103,7 +103,7 @@ class ChildrenConnectorPainter extends CustomPainter {
     if (childrenCount == 0) return;
 
     final paint = Paint()
-      ..color = AppTheme.primaryDark.withOpacity(0.3)
+      ..color = AppTheme.primaryDark.withValues(alpha: 0.3)
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
 

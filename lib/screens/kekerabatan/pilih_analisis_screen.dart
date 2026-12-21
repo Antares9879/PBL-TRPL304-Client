@@ -167,7 +167,7 @@ class PilihAnalisisScreen extends StatelessWidget {
               ),
               Container(
                 padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: AppTheme.tagGreen.withOpacity(0.5), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: AppTheme.tagGreen.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(12)),
                 child: Icon(icon, size: 20, color: AppTheme.primaryDark),
               ),
             ],

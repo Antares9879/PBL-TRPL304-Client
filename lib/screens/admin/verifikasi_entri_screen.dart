@@ -1,18 +1,20 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../models/domba_model.dart';
 import '../../services/domba_service.dart';
 import '../../theme/app_theme.dart';
 import '../../core/access_control.dart';
-import '../../providers/auth_provider.dart';
 import '../../widgets/role_based_widget.dart';
 
 class VerifikasiEntriScreen extends ConsumerStatefulWidget {
   const VerifikasiEntriScreen({super.key});
 
   @override
-  ConsumerState<VerifikasiEntriScreen> createState() => _VerifikasiEntriScreenState();
+  ConsumerState<VerifikasiEntriScreen> createState() =>
+      _VerifikasiEntriScreenState();
 }
 
 class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
@@ -26,6 +28,7 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
   String getAccessDeniedMessage() {
     return 'Halaman verifikasi entri hanya dapat diakses oleh Admin.\n\nFitur ini digunakan untuk memverifikasi data domba yang diinput oleh peternak sebelum masuk ke database utama.';
   }
+
   final DombaService _dombaService = DombaService();
 
   List<DombaModel> _allPending = [];
@@ -107,20 +110,23 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
         final matchesNama = d.nama?.toLowerCase().contains(q) ?? false;
         final matchesRas = d.ras?.toLowerCase().contains(q) ?? false;
         final matchesKandang = d.kandang?.toLowerCase().contains(q) ?? false;
-        if (!matchesId && !matchesTag && !matchesNama && !matchesRas && !matchesKandang) {
+        if (!matchesId &&
+            !matchesTag &&
+            !matchesNama &&
+            !matchesRas &&
+            !matchesKandang) {
           return false;
         }
       }
 
       return true;
-    }).toList()
-      ..sort((a, b) {
-        if (_sortOrder == 'Terlama') {
-          return a.id.compareTo(b.id);
-        } else {
-          return b.id.compareTo(a.id);
-        }
-      });
+    }).toList()..sort((a, b) {
+      if (_sortOrder == 'Terlama') {
+        return a.id.compareTo(b.id);
+      } else {
+        return b.id.compareTo(a.id);
+      }
+    });
   }
 
   int get _countKelahiran =>
@@ -155,32 +161,49 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                 color: const Color(0xFFDCEDDC),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.playlist_add_check, color: Color(0xFF2C432B), size: 24),
+              child: const Icon(
+                Icons.playlist_add_check,
+                color: Color(0xFF2C432B),
+                size: 24,
+              ),
             ),
             const SizedBox(width: 12),
             const Expanded(
               child: Text(
                 'Verifikasi Massal',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1B2C1A)),
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1B2C1A),
+                ),
               ),
             ),
           ],
         ),
         content: Text(
           'Anda akan memverifikasi ${_selectedIds.length} domba yang dipilih secara sekaligus.\n\nSistem akan mengesahkan status silsilah secara otomatis. Lanjutkan?',
-          style: const TextStyle(fontSize: 13, color: Color(0xFF4A5E48), height: 1.4),
+          style: const TextStyle(
+            fontSize: 13,
+            color: Color(0xFF4A5E48),
+            height: 1.4,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal', style: TextStyle(color: Color(0xFF70806F))),
+            child: const Text(
+              'Batal',
+              style: TextStyle(color: Color(0xFF70806F)),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF2C432B),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             child: const Text('Ya, Verifikasi'),
           ),
@@ -203,7 +226,9 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: gagal.isEmpty ? const Color(0xFF2C432B) : const Color(0xFF8B2500),
+            backgroundColor: gagal.isEmpty
+                ? const Color(0xFF2C432B)
+                : const Color(0xFF8B2500),
             content: Text(
               gagal.isEmpty
                   ? 'Berhasil memverifikasi ${berhasil.length} entri domba!'
@@ -239,7 +264,9 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
   }
 
   Future<void> _handleDeactivate(DombaModel item) async {
-    final reasonCtrl = TextEditingController(text: 'Ditolak saat verifikasi admin');
+    final reasonCtrl = TextEditingController(
+      text: 'Ditolak saat verifikasi admin',
+    );
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -252,13 +279,21 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                 color: const Color(0xFFFFECEC),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.block, color: Color(0xFFBA281C), size: 22),
+              child: const Icon(
+                Icons.block,
+                color: Color(0xFFBA281C),
+                size: 22,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 'Tolak Entri #${item.id}',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1B2C1A)),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1B2C1A),
+                ),
               ),
             ),
           ],
@@ -269,16 +304,28 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
           children: [
             const Text(
               'Entri domba ini akan ditandai non-aktif dan dihapus dari antrean verifikasi.',
-              style: TextStyle(fontSize: 12.5, color: Color(0xFF556654), height: 1.4),
+              style: TextStyle(
+                fontSize: 12.5,
+                color: Color(0xFF556654),
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: reasonCtrl,
               decoration: InputDecoration(
                 labelText: 'Alasan Penolakan',
-                labelStyle: const TextStyle(fontSize: 12, color: Color(0xFF70806F)),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                labelStyle: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF70806F),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
               ),
             ),
           ],
@@ -286,14 +333,19 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal', style: TextStyle(color: Color(0xFF70806F))),
+            child: const Text(
+              'Batal',
+              style: TextStyle(color: Color(0xFF70806F)),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFBA281C),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             child: const Text('Tolak Entri'),
           ),
@@ -304,14 +356,19 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
     if (confirm != true) return;
 
     try {
-      final res = await _dombaService.deactivateDomba(item.id, alasan: reasonCtrl.text.trim());
+      final res = await _dombaService.deactivateDomba(
+        item.id,
+        alasan: reasonCtrl.text.trim(),
+      );
       if (!mounted) return;
 
       if (res['success'] == true) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: const Color(0xFF2C432B),
-            content: Text('Entri domba #${item.id} berhasil ditolak dan dinonaktifkan.'),
+            content: Text(
+              'Entri domba #${item.id} berhasil ditolak dan dinonaktifkan.',
+            ),
           ),
         );
         setState(() {
@@ -329,7 +386,10 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(backgroundColor: const Color(0xFFBA281C), content: Text('Error: $e')),
+        SnackBar(
+          backgroundColor: const Color(0xFFBA281C),
+          content: Text('Error: $e'),
+        ),
       );
     }
   }
@@ -347,7 +407,9 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               backgroundColor: const Color(0xFF2C432B),
-              content: Text('Domba #${item.id} berhasil diverifikasi dan aktif di direktori!'),
+              content: Text(
+                'Domba #${item.id} berhasil diverifikasi dan aktif di direktori!',
+              ),
             ),
           );
           _fetchPendingDomba();
@@ -366,7 +428,9 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
     final totalCount = _allPending.length;
     final kelahiranCount = _countKelahiran;
     final manualCount = _countManual;
-    final isAllSelected = filtered.isNotEmpty && _selectedIds.containsAll(filtered.map((d) => d.id));
+    final isAllSelected =
+        filtered.isNotEmpty &&
+        _selectedIds.containsAll(filtered.map((d) => d.id));
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
@@ -427,16 +491,27 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
             // Search field banner if active
             if (_isSearchVisible)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 color: const Color(0xFFEFF5EF),
                 child: TextField(
                   controller: _searchCtrl,
                   autofocus: true,
                   onChanged: (val) => setState(() => _searchQuery = val.trim()),
                   decoration: InputDecoration(
-                    hintText: 'Cari berdasarkan ID, Tag, Nama, Ras, atau Kandang...',
-                    hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF70806F)),
-                    prefixIcon: const Icon(Icons.search, size: 20, color: Color(0xFF2C432B)),
+                    hintText:
+                        'Cari berdasarkan ID, Tag, Nama, Ras, atau Kandang...',
+                    hintStyle: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF70806F),
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      size: 20,
+                      color: Color(0xFF2C432B),
+                    ),
                     suffixIcon: _searchQuery.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.close, size: 18),
@@ -464,7 +539,10 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
             // Content Area
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16.0,
+                  vertical: 12.0,
+                ),
                 children: [
                   // Info Box Atas
                   Container(
@@ -481,7 +559,10 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
                               decoration: BoxDecoration(
                                 color: const Color(0xFF253B25),
                                 borderRadius: BorderRadius.circular(12),
@@ -489,7 +570,11 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.shield_outlined, size: 12, color: Colors.white),
+                                  Icon(
+                                    Icons.shield_outlined,
+                                    size: 12,
+                                    color: Colors.white,
+                                  ),
                                   SizedBox(width: 5),
                                   Text(
                                     'Akses Khusus: Admin Pemuliaan',
@@ -562,16 +647,25 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       InkWell(
-                        onTap: filtered.isEmpty ? null : () => _toggleSelectAll(filtered),
+                        onTap: filtered.isEmpty
+                            ? null
+                            : () => _toggleSelectAll(filtered),
                         borderRadius: BorderRadius.circular(8),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
                           child: Row(
                             children: [
                               Icon(
-                                isAllSelected ? Icons.check_box : Icons.check_box_outline_blank,
+                                isAllSelected
+                                    ? Icons.check_box
+                                    : Icons.check_box_outline_blank,
                                 size: 18,
-                                color: isAllSelected ? const Color(0xFF2C432B) : const Color(0xFF70806F),
+                                color: isAllSelected
+                                    ? const Color(0xFF2C432B)
+                                    : const Color(0xFF70806F),
                               ),
                               const SizedBox(width: 6),
                               Text(
@@ -591,14 +685,23 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                       PopupMenuButton<String>(
                         initialValue: _sortOrder,
                         onSelected: (val) => setState(() => _sortOrder = val),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                         child: Row(
                           children: [
-                            const Icon(Icons.swap_vert, size: 16, color: Color(0xFF70806F)),
+                            const Icon(
+                              Icons.swap_vert,
+                              size: 16,
+                              color: Color(0xFF70806F),
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               'Urutkan: $_sortOrder',
-                              style: const TextStyle(fontSize: 11.5, color: Color(0xFF70806F)),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: Color(0xFF70806F),
+                              ),
                             ),
                           ],
                         ),
@@ -643,7 +746,10 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                             SizedBox(height: 12),
                             Text(
                               'Memuat antrean verifikasi...',
-                              style: TextStyle(fontSize: 12, color: Color(0xFF70806F)),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF70806F),
+                              ),
                             ),
                           ],
                         ),
@@ -659,12 +765,19 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                       ),
                       child: Column(
                         children: [
-                          const Icon(Icons.error_outline, size: 36, color: Color(0xFFBA281C)),
+                          const Icon(
+                            Icons.error_outline,
+                            size: 36,
+                            color: Color(0xFFBA281C),
+                          ),
                           const SizedBox(height: 8),
                           Text(
                             _errorMessage!,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 12, color: Color(0xFFBA281C)),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFFBA281C),
+                            ),
                           ),
                           const SizedBox(height: 12),
                           ElevatedButton.icon(
@@ -674,7 +787,9 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF2C432B),
                               foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                             ),
                           ),
                         ],
@@ -682,7 +797,10 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                     )
                   else if (filtered.isEmpty)
                     Container(
-                      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 36,
+                        horizontal: 20,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
@@ -696,7 +814,11 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                               color: Color(0xFFDCEDDC),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.check_circle_outline, size: 40, color: Color(0xFF2C432B)),
+                            child: const Icon(
+                              Icons.check_circle_outline,
+                              size: 40,
+                              color: Color(0xFF2C432B),
+                            ),
                           ),
                           const SizedBox(height: 14),
                           const Text(
@@ -713,26 +835,40 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                                 ? 'Tidak ditemukan entri yang cocok dengan pencarian "$_searchQuery".'
                                 : 'Tidak ada domba baru yang sedang menunggu validasi admin.',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF70806F)),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF70806F),
+                            ),
                           ),
                           const SizedBox(height: 14),
                           OutlinedButton.icon(
                             onPressed: _fetchPendingDomba,
-                            icon: const Icon(Icons.refresh, size: 16, color: Color(0xFF2C432B)),
-                            label: const Text('Segarkan', style: TextStyle(color: Color(0xFF2C432B))),
+                            icon: const Icon(
+                              Icons.refresh,
+                              size: 16,
+                              color: Color(0xFF2C432B),
+                            ),
+                            label: const Text(
+                              'Segarkan',
+                              style: TextStyle(color: Color(0xFF2C432B)),
+                            ),
                             style: OutlinedButton.styleFrom(
                               side: const BorderSide(color: Color(0xFFCCDACC)),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                             ),
                           ),
                         ],
                       ),
                     )
                   else
-                    ...filtered.map((item) => Padding(
-                          padding: const EdgeInsets.only(bottom: 14.0),
-                          child: _buildPendingCard(item),
-                        )),
+                    ...filtered.map(
+                      (item) => Padding(
+                        padding: const EdgeInsets.only(bottom: 14.0),
+                        child: _buildPendingCard(item),
+                      ),
+                    ),
 
                   const SizedBox(height: 12),
 
@@ -745,7 +881,11 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                     ),
                     child: const Row(
                       children: [
-                        Icon(Icons.hub_outlined, color: Color(0xFF2E4B2B), size: 22),
+                        Icon(
+                          Icons.hub_outlined,
+                          color: Color(0xFF2E4B2B),
+                          size: 22,
+                        ),
                         SizedBox(width: 12),
                         Expanded(
                           child: Text(
@@ -807,20 +947,28 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                             ? const SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Icon(Icons.done_all, size: 18),
                         label: Text(
                           _isBulkVerifying
                               ? 'Memverifikasi...'
                               : 'Verifikasi Massal (${_selectedIds.length})',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF2C432B),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
                       ),
                     ),
@@ -832,7 +980,12 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
     );
   }
 
-  Widget _buildStatCard(String title, String count, String subtitle, {bool highlight = false}) {
+  Widget _buildStatCard(
+    String title,
+    String count,
+    String subtitle, {
+    bool highlight = false,
+  }) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       decoration: BoxDecoration(
@@ -857,7 +1010,9 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
               fontSize: 22,
               fontWeight: FontWeight.bold,
               fontFamily: 'Georgia',
-              color: highlight ? const Color(0xFFBA281C) : const Color(0xFF1B2C1A),
+              color: highlight
+                  ? const Color(0xFFBA281C)
+                  : const Color(0xFF1B2C1A),
             ),
           ),
           const SizedBox(height: 3),
@@ -866,7 +1021,9 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
             style: TextStyle(
               fontSize: 9.5,
               fontWeight: highlight ? FontWeight.bold : FontWeight.normal,
-              color: highlight ? const Color(0xFFBA281C) : const Color(0xFF556654),
+              color: highlight
+                  ? const Color(0xFFBA281C)
+                  : const Color(0xFF556654),
             ),
           ),
         ],
@@ -928,7 +1085,9 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
         ? item.nama!
         : (hasTag ? item.tagId! : 'Anak Domba #${item.id}');
 
-    final genderLabel = item.jenisKelamin.toLowerCase() == 'betina' ? 'Betina' : 'Jantan';
+    final genderLabel = item.jenisKelamin.toLowerCase() == 'betina'
+        ? 'Betina'
+        : 'Jantan';
     final rasLabel = item.ras ?? 'Lokal';
     final kandangLabel = item.kandang ?? 'Kandang -';
 
@@ -946,7 +1105,7 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                   color: const Color(0xFF2C432B).withValues(alpha: 0.06),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
-                )
+                ),
               ]
             : null,
       ),
@@ -971,17 +1130,26 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                 child: Padding(
                   padding: const EdgeInsets.only(right: 8.0),
                   child: Icon(
-                    isSelected ? Icons.check_box : Icons.check_box_outline_blank,
+                    isSelected
+                        ? Icons.check_box
+                        : Icons.check_box_outline_blank,
                     size: 20,
-                    color: isSelected ? const Color(0xFF2C432B) : const Color(0xFF8A9A89),
+                    color: isSelected
+                        ? const Color(0xFF2C432B)
+                        : const Color(0xFF8A9A89),
                   ),
                 ),
               ),
               Expanded(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
-                    color: isKelahiran ? const Color(0xFFDCEDDC) : const Color(0xFFEFF5EF),
+                    color: isKelahiran
+                        ? const Color(0xFFDCEDDC)
+                        : const Color(0xFFEFF5EF),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
@@ -994,7 +1162,9 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        isKelahiran ? 'Kelahiran Tercatat' : 'Input Peternak Manual',
+                        isKelahiran
+                            ? 'Kelahiran Tercatat'
+                            : 'Input Peternak Manual',
                         style: const TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.bold,
@@ -1023,7 +1193,10 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                   children: [
                     Text(
                       'ID #${item.id}',
-                      style: const TextStyle(fontSize: 10.5, color: Color(0xFF70806F)),
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: Color(0xFF70806F),
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -1038,7 +1211,10 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3.5,
+                ),
                 decoration: BoxDecoration(
                   color: item.jenisKelamin.toLowerCase() == 'betina'
                       ? const Color(0xFFFFECEC)
@@ -1049,7 +1225,9 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      item.jenisKelamin.toLowerCase() == 'betina' ? Icons.female : Icons.male,
+                      item.jenisKelamin.toLowerCase() == 'betina'
+                          ? Icons.female
+                          : Icons.male,
                       size: 11,
                       color: item.jenisKelamin.toLowerCase() == 'betina'
                           ? const Color(0xFFBA281C)
@@ -1089,7 +1267,11 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                   children: [
                     const Row(
                       children: [
-                        Icon(Icons.label_outline, size: 13, color: Color(0xFF556654)),
+                        Icon(
+                          Icons.label_outline,
+                          size: 13,
+                          color: Color(0xFF556654),
+                        ),
                         SizedBox(width: 4),
                         Text(
                           'ALOKASI EAR TAG ID',
@@ -1104,7 +1286,11 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                     hasTag
                         ? const Row(
                             children: [
-                              Icon(Icons.check_circle, size: 13, color: Color(0xFF2C432B)),
+                              Icon(
+                                Icons.check_circle,
+                                size: 13,
+                                color: Color(0xFF2C432B),
+                              ),
                               SizedBox(width: 4),
                               Text(
                                 'Terisi',
@@ -1118,7 +1304,11 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                           )
                         : const Row(
                             children: [
-                              Icon(Icons.warning_amber_rounded, size: 13, color: Color(0xFFC7362E)),
+                              Icon(
+                                Icons.warning_amber_rounded,
+                                size: 13,
+                                color: Color(0xFFC7362E),
+                              ),
                               SizedBox(width: 4),
                               Text(
                                 'Belum Terisi',
@@ -1137,11 +1327,16 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                   children: [
                     Expanded(
                       child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 8,
+                          horizontal: 12,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           border: Border.all(
-                            color: hasTag ? const Color(0xFFCCDACC) : const Color(0xFFFFD4D4),
+                            color: hasTag
+                                ? const Color(0xFFCCDACC)
+                                : const Color(0xFFFFD4D4),
                           ),
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -1150,14 +1345,19 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 12.5,
-                            color: hasTag ? const Color(0xFF1B2C1A) : const Color(0xFFC7362E),
+                            color: hasTag
+                                ? const Color(0xFF1B2C1A)
+                                : const Color(0xFFC7362E),
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFEFF5EF),
                         borderRadius: BorderRadius.circular(8),
@@ -1165,7 +1365,11 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.home_outlined, size: 13, color: Color(0xFF556654)),
+                          const Icon(
+                            Icons.home_outlined,
+                            size: 13,
+                            color: Color(0xFF556654),
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             kandangLabel,
@@ -1210,8 +1414,8 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                           isKelahiran
                               ? 'Silsilah Terkunci Otomatis'
                               : (item.isFoundationStock
-                                  ? 'Foundation Stock (Ternak Luar)'
-                                  : 'Konfirmasi Silsilah Manual'),
+                                    ? 'Foundation Stock (Ternak Luar)'
+                                    : 'Konfirmasi Silsilah Manual'),
                           style: const TextStyle(
                             fontSize: 9.5,
                             fontWeight: FontWeight.bold,
@@ -1252,23 +1456,44 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                 const SizedBox(height: 6),
                 RichText(
                   text: TextSpan(
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF1B2C1A)),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF1B2C1A),
+                    ),
                     children: [
-                      const TextSpan(text: 'Sire: ', style: TextStyle(color: Color(0xFF70806F))),
+                      const TextSpan(
+                        text: 'Sire: ',
+                        style: TextStyle(color: Color(0xFF70806F)),
+                      ),
                       TextSpan(
-                        text: item.sireId != null ? '#${item.sireId}' : (item.isFoundationStock ? 'None (Outcross)' : 'Belum diisi'),
+                        text: item.sireId != null
+                            ? '#${item.sireId}'
+                            : (item.isFoundationStock
+                                  ? 'None (Outcross)'
+                                  : 'Belum diisi'),
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
-                          color: item.sireId != null ? const Color(0xFF1B2C1A) : const Color(0xFF70806F),
+                          color: item.sireId != null
+                              ? const Color(0xFF1B2C1A)
+                              : const Color(0xFF70806F),
                         ),
                       ),
                       const TextSpan(text: '   ×   '),
-                      const TextSpan(text: 'Dam: ', style: TextStyle(color: Color(0xFF70806F))),
+                      const TextSpan(
+                        text: 'Dam: ',
+                        style: TextStyle(color: Color(0xFF70806F)),
+                      ),
                       TextSpan(
-                        text: item.damId != null ? '#${item.damId}' : (item.isFoundationStock ? 'None (Outcross)' : 'Belum diisi'),
+                        text: item.damId != null
+                            ? '#${item.damId}'
+                            : (item.isFoundationStock
+                                  ? 'None (Outcross)'
+                                  : 'Belum diisi'),
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
-                          color: item.damId != null ? const Color(0xFF1B2C1A) : const Color(0xFF70806F),
+                          color: item.damId != null
+                              ? const Color(0xFF1B2C1A)
+                              : const Color(0xFF70806F),
                         ),
                       ),
                     ],
@@ -1279,8 +1504,8 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                   isKelahiran
                       ? 'Tetua otomatis diambil dari log perkawinan dan tidak dapat diubah.'
                       : (item.isFoundationStock
-                          ? 'Kekerabatan dihitung outcross nol pada pohon silsilah.'
-                          : 'Admin dapat melengkapi atau memilih tetua sebelum verifikasi.'),
+                            ? 'Kekerabatan dihitung outcross nol pada pohon silsilah.'
+                            : 'Admin dapat melengkapi atau memilih tetua sebelum verifikasi.'),
                   style: const TextStyle(
                     fontSize: 9.5,
                     color: Color(0xFF70806F),
@@ -1298,15 +1523,25 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () => _handleDeactivate(item),
-                  icon: const Icon(Icons.close, size: 15, color: Color(0xFFBA281C)),
+                  icon: const Icon(
+                    Icons.close,
+                    size: 15,
+                    color: Color(0xFFBA281C),
+                  ),
                   label: const Text(
                     'Tolak Entri',
-                    style: TextStyle(color: Color(0xFFBA281C), fontSize: 11.5, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      color: Color(0xFFBA281C),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     side: const BorderSide(color: Color(0xFFFFD4D4)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
@@ -1326,7 +1561,9 @@ class _VerifikasiEntriScreenState extends ConsumerState<VerifikasiEntriScreen>
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF2C432B),
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
@@ -1367,6 +1604,7 @@ class _VerificationSheetState extends State<_VerificationSheet> {
   String? _damLabel;
 
   bool _isSubmitting = false;
+  bool _isGeneratingTag = false;
   String? _errorMessage;
 
   @override
@@ -1391,11 +1629,63 @@ class _VerificationSheetState extends State<_VerificationSheet> {
     super.dispose();
   }
 
-  void _autoGenerateTag() {
-    final year = DateTime.now().year.toString().substring(2);
+  Future<void> _autoGenerateTag() async {
     setState(() {
-      _tagIdCtrl.text = 'RA-$year${widget.domba.id.toString().padLeft(4, '0')}';
+      _isGeneratingTag = true;
+      _errorMessage = null;
     });
+
+    try {
+      final result = await widget.dombaService.getDaftarDomba(limit: 100);
+      var nextNumber = 1001;
+
+      if (result['success'] == true && result['data'] is List<DombaModel>) {
+        final pattern = RegExp(r'^RA-(\d+)$', caseSensitive: false);
+        for (final domba in result['data'] as List<DombaModel>) {
+          final match = pattern.firstMatch(domba.tagId?.trim() ?? '');
+          if (match != null) {
+            final number = int.tryParse(match.group(1)!);
+            if (number != null && number >= nextNumber) {
+              nextNumber = number + 1;
+            }
+          }
+        }
+      }
+
+      var generatedTag = 'RA-${nextNumber.toString().padLeft(4, '0')}';
+      final existingTags = <String>{};
+      if (result['success'] == true && result['data'] is List<DombaModel>) {
+        existingTags.addAll(
+          (result['data'] as List<DombaModel>)
+              .map((domba) => domba.tagId?.trim().toUpperCase() ?? '')
+              .where((tag) => tag.isNotEmpty),
+        );
+      }
+
+      while (existingTags.contains(generatedTag.toUpperCase())) {
+        nextNumber++;
+        generatedTag = 'RA-${nextNumber.toString().padLeft(4, '0')}';
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _tagIdCtrl.text = generatedTag;
+        _tagIdCtrl.selection = TextSelection.collapsed(
+          offset: generatedTag.length,
+        );
+        _isGeneratingTag = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      final fallbackTag = 'RA-${widget.domba.id.toString().padLeft(4, '0')}';
+      setState(() {
+        _tagIdCtrl.text = fallbackTag;
+        _tagIdCtrl.selection = TextSelection.collapsed(
+          offset: fallbackTag.length,
+        );
+        _isGeneratingTag = false;
+      });
+    }
   }
 
   Future<void> _pickParent(bool isSire) async {
@@ -1414,10 +1704,12 @@ class _VerificationSheetState extends State<_VerificationSheet> {
       setState(() {
         if (isSire) {
           _sireId = result.id;
-          _sireLabel = '${result.tagId ?? '#${result.id}'} (${result.nama ?? result.ras ?? 'Domba'})';
+          _sireLabel =
+              '${result.tagId ?? '#${result.id}'} (${result.nama ?? result.ras ?? 'Domba'})';
         } else {
           _damId = result.id;
-          _damLabel = '${result.tagId ?? '#${result.id}'} (${result.nama ?? result.ras ?? 'Domba'})';
+          _damLabel =
+              '${result.tagId ?? '#${result.id}'} (${result.nama ?? result.ras ?? 'Domba'})';
         }
       });
     }
@@ -1429,9 +1721,7 @@ class _VerificationSheetState extends State<_VerificationSheet> {
     final isKelahiran = widget.domba.sumberEntri == 'kelahiran_tercatat';
     final tagId = _tagIdCtrl.text.trim();
 
-    final payload = <String, dynamic>{
-      'tag_id': tagId,
-    };
+    final payload = <String, dynamic>{'tag_id': tagId};
 
     if (isKelahiran) {
       if (widget.domba.sireId != null) payload['sire_id'] = widget.domba.sireId;
@@ -1451,7 +1741,10 @@ class _VerificationSheetState extends State<_VerificationSheet> {
     });
 
     try {
-      final res = await widget.dombaService.verifyDomba(widget.domba.id, payload);
+      final res = await widget.dombaService.verifyDomba(
+        widget.domba.id,
+        payload,
+      );
       if (!mounted) return;
 
       if (res['success'] == true) {
@@ -1533,7 +1826,10 @@ class _VerificationSheetState extends State<_VerificationSheet> {
                       const SizedBox(height: 2),
                       Text(
                         '${d.jenisKelamin.toUpperCase()} • ${d.ras ?? 'Lokal'} • ${d.kandang ?? 'Kandang -'}',
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF70806F)),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF70806F),
+                        ),
                       ),
                     ],
                   ),
@@ -1556,12 +1852,19 @@ class _VerificationSheetState extends State<_VerificationSheet> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline, size: 18, color: Color(0xFFBA281C)),
+                      const Icon(
+                        Icons.error_outline,
+                        size: 18,
+                        color: Color(0xFFBA281C),
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           _errorMessage!,
-                          style: const TextStyle(fontSize: 11.5, color: Color(0xFFBA281C)),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: Color(0xFFBA281C),
+                          ),
                         ),
                       ),
                     ],
@@ -1571,7 +1874,11 @@ class _VerificationSheetState extends State<_VerificationSheet> {
               // Ear Tag Input
               const Text(
                 'Alokasi Tag ID Resmi *',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1B2C1A)),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1B2C1A),
+                ),
               ),
               const SizedBox(height: 6),
               Row(
@@ -1581,9 +1888,18 @@ class _VerificationSheetState extends State<_VerificationSheet> {
                       controller: _tagIdCtrl,
                       decoration: InputDecoration(
                         hintText: 'Misal: RA-1204',
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                        prefixIcon: const Icon(Icons.tag, size: 18, color: Color(0xFF2C432B)),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        prefixIcon: const Icon(
+                          Icons.tag,
+                          size: 18,
+                          color: Color(0xFF2C432B),
+                        ),
                       ),
                       validator: (val) {
                         if (val == null || val.trim().isEmpty) {
@@ -1595,14 +1911,31 @@ class _VerificationSheetState extends State<_VerificationSheet> {
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton.icon(
-                    onPressed: _autoGenerateTag,
-                    icon: const Icon(Icons.auto_awesome, size: 14),
-                    label: const Text('Auto-Fill', style: TextStyle(fontSize: 11.5)),
+                    onPressed: _isGeneratingTag ? null : _autoGenerateTag,
+                    icon: _isGeneratingTag
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.auto_awesome, size: 14),
+                    label: Text(
+                      _isGeneratingTag ? 'Mengisi...' : 'Auto-Fill',
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF2C432B),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                   ),
                 ],
@@ -1619,7 +1952,11 @@ class _VerificationSheetState extends State<_VerificationSheet> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.lock, size: 18, color: Color(0xFF2C432B)),
+                      const Icon(
+                        Icons.lock,
+                        size: 18,
+                        color: Color(0xFF2C432B),
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -1636,7 +1973,10 @@ class _VerificationSheetState extends State<_VerificationSheet> {
                             const SizedBox(height: 3),
                             Text(
                               'Sire: #${d.sireId ?? '—'}   •   Dam: #${d.damId ?? '—'}',
-                              style: const TextStyle(fontSize: 11, color: Color(0xFF1B2C1A)),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Color(0xFF1B2C1A),
+                              ),
                             ),
                           ],
                         ),
@@ -1680,7 +2020,10 @@ class _VerificationSheetState extends State<_VerificationSheet> {
                               ),
                               const Text(
                                 'Foundation Stock',
-                                style: TextStyle(fontSize: 11, color: Color(0xFF1B2C1A)),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFF1B2C1A),
+                                ),
                               ),
                             ],
                           ),
@@ -1689,33 +2032,44 @@ class _VerificationSheetState extends State<_VerificationSheet> {
                       if (_isFoundation) ...[
                         const Text(
                           'Ternak didatangkan dari luar tanpa catatan silsilah orang tua. Kekerabatan dihitung outcross nol.',
-                          style: TextStyle(fontSize: 10.5, color: Color(0xFF70806F)),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: Color(0xFF70806F),
+                          ),
                         ),
                       ] else ...[
                         const SizedBox(height: 8),
                         _buildParentTile(
                           role: 'Sire (Pejantan)',
-                          label: _sireLabel ?? (_sireId != null ? 'Pejantan #$_sireId' : 'Pilih Pejantan'),
+                          label:
+                              _sireLabel ??
+                              (_sireId != null
+                                  ? 'Pejantan #$_sireId'
+                                  : 'Pilih Pejantan'),
                           icon: Icons.male,
                           onTap: () => _pickParent(true),
                           onClear: _sireId != null
                               ? () => setState(() {
-                                    _sireId = null;
-                                    _sireLabel = null;
-                                  })
+                                  _sireId = null;
+                                  _sireLabel = null;
+                                })
                               : null,
                         ),
                         const SizedBox(height: 8),
                         _buildParentTile(
                           role: 'Dam (Induk)',
-                          label: _damLabel ?? (_damId != null ? 'Induk #$_damId' : 'Pilih Induk'),
+                          label:
+                              _damLabel ??
+                              (_damId != null
+                                  ? 'Induk #$_damId'
+                                  : 'Pilih Induk'),
                           icon: Icons.female,
                           onTap: () => _pickParent(false),
                           onClear: _damId != null
                               ? () => setState(() {
-                                    _damId = null;
-                                    _damLabel = null;
-                                  })
+                                  _damId = null;
+                                  _damLabel = null;
+                                })
                               : null,
                         ),
                       ],
@@ -1730,13 +2084,20 @@ class _VerificationSheetState extends State<_VerificationSheet> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: _isSubmitting ? null : () => Navigator.pop(context),
+                      onPressed: _isSubmitting
+                          ? null
+                          : () => Navigator.pop(context),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                         side: const BorderSide(color: Color(0xFFCCDACC)),
                       ),
-                      child: const Text('Batal', style: TextStyle(color: Color(0xFF70806F))),
+                      child: const Text(
+                        'Batal',
+                        style: TextStyle(color: Color(0xFF70806F)),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -1748,18 +2109,26 @@ class _VerificationSheetState extends State<_VerificationSheet> {
                           ? const SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
                             )
                           : const Icon(Icons.verified, size: 18),
                       label: Text(
                         _isSubmitting ? 'Menyimpan...' : 'Sahkan & Verifikasi',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF2C432B),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                     ),
                   ),
@@ -1797,7 +2166,13 @@ class _VerificationSheetState extends State<_VerificationSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(role, style: const TextStyle(fontSize: 9.5, color: Color(0xFF70806F))),
+                  Text(
+                    role,
+                    style: const TextStyle(
+                      fontSize: 9.5,
+                      color: Color(0xFF70806F),
+                    ),
+                  ),
                   Text(
                     label,
                     style: const TextStyle(
@@ -1812,11 +2187,19 @@ class _VerificationSheetState extends State<_VerificationSheet> {
             if (onClear != null)
               IconButton(
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.clear, size: 16, color: Color(0xFF70806F)),
+                icon: const Icon(
+                  Icons.clear,
+                  size: 16,
+                  color: Color(0xFF70806F),
+                ),
                 onPressed: onClear,
               )
             else
-              const Icon(Icons.chevron_right, size: 18, color: Color(0xFF70806F)),
+              const Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: Color(0xFF70806F),
+              ),
           ],
         ),
       ),
@@ -1944,45 +2327,61 @@ class _ParentPickerModalState extends State<_ParentPickerModal> {
           const SizedBox(height: 12),
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: Color(0xFF2C432B)))
+                ? const Center(
+                    child: CircularProgressIndicator(color: Color(0xFF2C432B)),
+                  )
                 : _candidates.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'Tidak ada data domba aktif yang cocok.',
-                          style: TextStyle(fontSize: 12, color: Color(0xFF70806F)),
-                        ),
-                      )
-                    : ListView.separated(
-                        itemCount: _candidates.length,
-                        separatorBuilder: (context, index) => const Divider(height: 1),
-                        itemBuilder: (ctx, i) {
-                          final item = _candidates[i];
-                          final isCurrent = item.id == widget.currentId;
+                ? const Center(
+                    child: Text(
+                      'Tidak ada data domba aktif yang cocok.',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF70806F)),
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: _candidates.length,
+                    separatorBuilder: (context, index) =>
+                        const Divider(height: 1),
+                    itemBuilder: (ctx, i) {
+                      final item = _candidates[i];
+                      final isCurrent = item.id == widget.currentId;
 
-                          return ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: widget.isSire ? const Color(0xFFDCEDDC) : const Color(0xFFFFECEC),
-                              child: Icon(
-                                widget.isSire ? Icons.male : Icons.female,
-                                color: widget.isSire ? const Color(0xFF2C432B) : const Color(0xFFBA281C),
-                                size: 18,
-                              ),
-                            ),
-                            title: Text(
-                              item.tagId ?? '#${item.id}',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                            ),
-                            subtitle: Text(
-                              '${item.nama ?? '—'} • ${item.ras ?? 'Lokal'} • ${item.kandang ?? 'Kandang -'}',
-                              style: const TextStyle(fontSize: 11, color: Color(0xFF70806F)),
-                            ),
-                            trailing: isCurrent
-                                ? const Icon(Icons.check_circle, color: Color(0xFF2C432B))
-                                : null,
-                            onTap: () => Navigator.pop(context, item),
-                          );
-                        },
-                      ),
+                      return ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: widget.isSire
+                              ? const Color(0xFFDCEDDC)
+                              : const Color(0xFFFFECEC),
+                          child: Icon(
+                            widget.isSire ? Icons.male : Icons.female,
+                            color: widget.isSire
+                                ? const Color(0xFF2C432B)
+                                : const Color(0xFFBA281C),
+                            size: 18,
+                          ),
+                        ),
+                        title: Text(
+                          item.tagId ?? '#${item.id}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${item.nama ?? '—'} • ${item.ras ?? 'Lokal'} • ${item.kandang ?? 'Kandang -'}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF70806F),
+                          ),
+                        ),
+                        trailing: isCurrent
+                            ? const Icon(
+                                Icons.check_circle,
+                                color: Color(0xFF2C432B),
+                              )
+                            : null,
+                        onTap: () => Navigator.pop(context, item),
+                      );
+                    },
+                  ),
           ),
         ],
       ),

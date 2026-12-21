@@ -41,10 +41,26 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
   static const Color _softGreen = Color(0xFFE8F1E6);
   static const Color _softGreenBorder = Color(0xFFCFE3CC);
   static const Color _accentGreen = Color(0xFF4F7A48);
-  static const List<String> _rasOptions = ['Garut', 'Dorper', 'Texel', 'Cross', 'Lokal'];
+  static const List<String> _rasOptions = [
+    'Garut',
+    'Dorper',
+    'Texel',
+    'Cross',
+    'Lokal',
+  ];
   static const List<String> _bulan = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
   ];
 
   final _formKey = GlobalKey<FormState>();
@@ -105,22 +121,47 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
       final digits = m.group(2)!;
       final n = int.parse(digits);
       prefixCount[prefix] = (prefixCount[prefix] ?? 0) + 1;
-      if (n > (prefixMax[prefix] ?? -1)) prefixMax[prefix] = n;
-      if (digits.length > (prefixWidth[prefix] ?? 0)) prefixWidth[prefix] = digits.length;
+      if (n > (prefixMax[prefix] ?? -1)) {
+        prefixMax[prefix] = n;
+      }
+      if (digits.length > (prefixWidth[prefix] ?? 0)) {
+        prefixWidth[prefix] = digits.length;
+      }
     }
     if (prefixCount.isEmpty) return 'RA-${1001 + _loadedDomba.length}';
-    final prefix = prefixCount.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+    final prefix = prefixCount.entries
+        .reduce((a, b) => a.value >= b.value ? a : b)
+        .key;
     final next = (prefixMax[prefix] ?? 0) + 1;
     return '$prefix-${next.toString().padLeft(prefixWidth[prefix] ?? 4, '0')}';
   }
 
-  String _formatTanggal(DateTime d) => '${d.day} ${_bulan[d.month - 1]} ${d.year}';
+  String _formatTanggal(DateTime d) =>
+      '${d.day} ${_bulan[d.month - 1]} ${d.year}';
 
   String _isoDate(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  Map<String, dynamic>? _dombaRef(DombaModel? d) =>
-      d == null ? null : {'id': d.id, 'tag_id': d.tagId, 'nama': d.nama, 'jenis_kelamin': d.jenisKelamin, 'ras': d.ras, 'kandang': d.kandang};
+  void _autoGenerateTag() {
+    final suggestedTag = _computeSuggestedTag();
+    setState(() {
+      _suggestedTag = suggestedTag;
+      _tagCtrl.text = suggestedTag;
+      _tagCtrl.selection = TextSelection.collapsed(offset: suggestedTag.length);
+      _tagServerError = null;
+    });
+  }
+
+  Map<String, dynamic>? _dombaRef(DombaModel? d) => d == null
+      ? null
+      : {
+          'id': d.id,
+          'tag_id': d.tagId,
+          'nama': d.nama,
+          'jenis_kelamin': d.jenisKelamin,
+          'ras': d.ras,
+          'kandang': d.kandang,
+        };
 
   DombaModel? _dombaFromRef(dynamic json) {
     if (json is! Map<String, dynamic>) return null;
@@ -146,11 +187,15 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
     try {
       final j = jsonDecode(raw) as Map<String, dynamic>;
       setState(() {
-        _tagCtrl.text = (j['tag_id'] as String?)?.isNotEmpty == true ? j['tag_id'] : _suggestedTag;
+        _tagCtrl.text = (j['tag_id'] as String?)?.isNotEmpty == true
+            ? j['tag_id']
+            : _suggestedTag;
         _namaCtrl.text = j['nama'] ?? '';
         _kandangCtrl.text = j['kandang'] ?? '';
         _jenisKelamin = j['jenis_kelamin'];
-        _tanggalLahir = j['tanggal_lahir'] != null ? DateTime.tryParse(j['tanggal_lahir']) : null;
+        _tanggalLahir = j['tanggal_lahir'] != null
+            ? DateTime.tryParse(j['tanggal_lahir'])
+            : null;
         _ras = j['ras'];
         _usulanSire = _dombaFromRef(j['usulan_sire']);
         _usulanDam = _dombaFromRef(j['usulan_dam']);
@@ -169,7 +214,9 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
         'tag_id': _tagCtrl.text.trim(),
         'nama': _namaCtrl.text.trim(),
         'jenis_kelamin': _jenisKelamin,
-        'tanggal_lahir': _tanggalLahir != null ? _isoDate(_tanggalLahir!) : null,
+        'tanggal_lahir': _tanggalLahir != null
+            ? _isoDate(_tanggalLahir!)
+            : null,
         'ras': _ras,
         'kandang': _kandangCtrl.text.trim(),
         'usulan_sire': _dombaRef(_usulanSire),
@@ -180,7 +227,11 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
     if (!mounted) return;
     Navigator.pop(context);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Draf disimpan di perangkat. Buka "Tambah domba" untuk melanjutkan.')),
+      const SnackBar(
+        content: Text(
+          'Draf disimpan di perangkat. Buka "Tambah domba" untuk melanjutkan.',
+        ),
+      ),
     );
   }
 
@@ -216,11 +267,12 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
     // Payload persis mengikuti kontrak POST /domba — tanpa sire_id/dam_id.
     final payload = <String, dynamic>{
       'tag_id': _tagCtrl.text.trim(),
-      'nama': _namaCtrl.text.trim(),
+      if (_namaCtrl.text.trim().isNotEmpty) 'nama': _namaCtrl.text.trim(),
       'jenis_kelamin': _jenisKelamin,
       'tanggal_lahir': _isoDate(_tanggalLahir!),
       if (_ras != null) 'ras': _ras,
-      if (_kandangCtrl.text.trim().isNotEmpty) 'kandang': _kandangCtrl.text.trim(),
+      if (_kandangCtrl.text.trim().isNotEmpty)
+        'kandang': _kandangCtrl.text.trim(),
     };
 
     final result = await ref.read(dombaServiceProvider).tambahDomba(payload);
@@ -228,9 +280,12 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
     setState(() => _submitting = false);
 
     if (result['success'] != true) {
-      final msg = (result['message'] ?? 'Gagal menyimpan data domba').toString();
+      final msg = (result['message'] ?? 'Gagal menyimpan data domba')
+          .toString();
       if (msg.toLowerCase().contains('tag_id')) {
-        setState(() => _tagServerError = 'Tag ID sudah digunakan, pakai tag lain.');
+        setState(
+          () => _tagServerError = 'Tag ID sudah digunakan, pakai tag lain.',
+        );
         _formKey.currentState?.validate();
       }
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -243,7 +298,10 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
     if (newId != null && (_usulanSire != null || _usulanDam != null)) {
       await prefs.setString(
         '$_usulanPrefix$newId',
-        jsonEncode({'usulan_sire': _dombaRef(_usulanSire), 'usulan_dam': _dombaRef(_usulanDam)}),
+        jsonEncode({
+          'usulan_sire': _dombaRef(_usulanSire),
+          'usulan_dam': _dombaRef(_usulanDam),
+        }),
       );
     }
 
@@ -255,10 +313,11 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
       SnackBar(
         content: Text(
           offline
-              ? (result['message'] ?? 'Data tersimpan offline dan akan dikirim saat online')
+              ? (result['message'] ??
+                    'Data tersimpan offline dan akan dikirim saat online')
               : _isAdmin
-                  ? 'Domba ${payload['tag_id']} berhasil ditambahkan.'
-                  : 'Domba ${payload['tag_id']} diajukan. Menunggu verifikasi Admin.',
+              ? 'Domba ${payload['tag_id']} berhasil ditambahkan.'
+              : 'Domba ${payload['tag_id']} diajukan. Menunggu verifikasi Admin.',
         ),
       ),
     );
@@ -324,39 +383,42 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
         clipBehavior: Clip.antiAlias,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: media.size.height * 0.92),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildHeader(),
-            Flexible(
-              child: Form(
-                key: _formKey,
-                child: ListView(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-                  children: [
-                    if (_draftLoaded) ...[_buildDraftNotice(), const SizedBox(height: 12)],
-                    _buildInfoBanner(),
-                    const SizedBox(height: 20),
-                    _buildTagField(),
-                    const SizedBox(height: 18),
-                    _buildNamaField(),
-                    const SizedBox(height: 18),
-                    _buildGenderSelector(),
-                    const SizedBox(height: 18),
-                    _buildTanggalField(),
-                    const SizedBox(height: 22),
-                    _buildSilsilahSection(),
-                    const SizedBox(height: 22),
-                    _buildDetailSection(),
-                  ],
+          constraints: BoxConstraints(maxHeight: media.size.height * 0.92),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildHeader(),
+              Flexible(
+                child: Form(
+                  key: _formKey,
+                  child: ListView(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+                    children: [
+                      if (_draftLoaded) ...[
+                        _buildDraftNotice(),
+                        const SizedBox(height: 12),
+                      ],
+                      _buildInfoBanner(),
+                      const SizedBox(height: 20),
+                      _buildTagField(),
+                      const SizedBox(height: 18),
+                      _buildNamaField(),
+                      const SizedBox(height: 18),
+                      _buildGenderSelector(),
+                      const SizedBox(height: 18),
+                      _buildTanggalField(),
+                      const SizedBox(height: 22),
+                      _buildSilsilahSection(),
+                      const SizedBox(height: 22),
+                      _buildDetailSection(),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            _buildFooter(media.padding.bottom),
-          ],
-        ),
+              _buildFooter(media.padding.bottom),
+            ],
+          ),
         ),
       ),
     );
@@ -370,7 +432,10 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
           Container(
             width: 44,
             height: 5,
-            decoration: BoxDecoration(color: const Color(0xFFD5DBD4), borderRadius: BorderRadius.circular(3)),
+            decoration: BoxDecoration(
+              color: const Color(0xFFD5DBD4),
+              borderRadius: BorderRadius.circular(3),
+            ),
           ),
           const SizedBox(height: 14),
           Row(
@@ -380,11 +445,22 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Tambah Domba Baru', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: AppTheme.textDark)),
+                    Text(
+                      'Tambah Domba Baru',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textDark,
+                      ),
+                    ),
                     SizedBox(height: 4),
                     Text(
                       'Isi biodata ternak. Data silsilah akan diverifikasi oleh Admin.',
-                      style: TextStyle(fontSize: 13.5, color: AppTheme.textGrey, height: 1.35),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: AppTheme.textGrey,
+                        height: 1.35,
+                      ),
                     ),
                   ],
                 ),
@@ -405,16 +481,35 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
   Widget _buildDraftNotice() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(color: const Color(0xFFFFF6E0), borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF6E0),
+        borderRadius: BorderRadius.circular(10),
+      ),
       child: Row(
         children: [
           const Icon(Icons.history, size: 18, color: Color(0xFF9A6B00)),
           const SizedBox(width: 8),
-          const Expanded(child: Text('Melanjutkan draf tersimpan.', style: TextStyle(fontSize: 12, color: Color(0xFF7A5500)))),
+          const Expanded(
+            child: Text(
+              'Melanjutkan draf tersimpan.',
+              style: TextStyle(fontSize: 12, color: Color(0xFF7A5500)),
+            ),
+          ),
           TextButton(
             onPressed: _discardDraft,
-            style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 28), visualDensity: VisualDensity.compact),
-            child: const Text('Hapus draf', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF9A6B00))),
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 28),
+              visualDensity: VisualDensity.compact,
+            ),
+            child: const Text(
+              'Hapus draf',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF9A6B00),
+              ),
+            ),
           ),
         ],
       ),
@@ -439,19 +534,34 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: _softGreenBorder),
             ),
-            child: const Icon(Icons.verified_outlined, size: 18, color: AppTheme.primaryDark),
+            child: const Icon(
+              Icons.verified_outlined,
+              size: 18,
+              color: AppTheme.primaryDark,
+            ),
           ),
           const SizedBox(width: 12),
           const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('REGISTRASI TERNAK MANDIRI',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppTheme.primaryDark)),
+                Text(
+                  'REGISTRASI TERNAK MANDIRI',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                    color: AppTheme.primaryDark,
+                  ),
+                ),
                 SizedBox(height: 2),
                 Text(
                   'Isi biodata dasar. Silsilah akan diverifikasi sebelum masuk breeding aktif.',
-                  style: TextStyle(fontSize: 12, color: _accentGreen, height: 1.35),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: _accentGreen,
+                    height: 1.35,
+                  ),
                 ),
               ],
             ),
@@ -468,7 +578,12 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
         children: [
           Text(
             required ? '${text.toUpperCase()} *' : text.toUpperCase(),
-            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.7, color: AppTheme.textDark),
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.7,
+              color: AppTheme.textDark,
+            ),
           ),
           if (trailing != null) ...[const Spacer(), trailing],
         ],
@@ -482,8 +597,14 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
       hintStyle: const TextStyle(color: Color(0xFFA3AAA2)),
       suffixIcon: suffix,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.red.shade300)),
-      focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.red.shade400)),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: Colors.red.shade300),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: Colors.red.shade400),
+      ),
     );
   }
 
@@ -497,44 +618,74 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
           key: const Key('tambah_domba_tag'),
           controller: _tagCtrl,
           textCapitalization: TextCapitalization.characters,
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AppTheme.textDark),
-          decoration: _decoration(
-            hint: 'Contoh: RA-1203',
-            suffix: Padding(
-              padding: const EdgeInsets.only(right: 10),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: isAuto
-                    ? Container(
-                        key: const ValueKey('auto'),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(color: _softGreen, borderRadius: BorderRadius.circular(20)),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.auto_awesome, size: 13, color: _accentGreen),
-                            SizedBox(width: 4),
-                            Text('Auto-generated', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: _accentGreen)),
-                          ],
-                        ),
-                      )
-                    : IconButton(
-                        key: const ValueKey('reset'),
-                        tooltip: 'Pakai tag otomatis ($_suggestedTag)',
-                        icon: const Icon(Icons.auto_awesome, size: 18, color: AppTheme.textGrey),
-                        onPressed: () => setState(() => _tagCtrl.text = _suggestedTag),
-                      ),
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 15,
+            color: AppTheme.textDark,
+          ),
+          decoration:
+              _decoration(
+                hint: 'Contoh: RA-1203',
+                suffix: Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: isAuto
+                        ? Container(
+                            key: const ValueKey('auto'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _softGreen,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.auto_awesome,
+                                  size: 13,
+                                  color: _accentGreen,
+                                ),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Auto-generated',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: _accentGreen,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : IconButton(
+                            key: const ValueKey('reset'),
+                            tooltip: 'Pakai tag otomatis ($_suggestedTag)',
+                            icon: const Icon(
+                              Icons.auto_awesome,
+                              size: 18,
+                              color: AppTheme.textGrey,
+                            ),
+                            onPressed: _autoGenerateTag,
+                          ),
+                  ),
+                ),
+              ).copyWith(
+                suffixIconConstraints: const BoxConstraints(minHeight: 32),
               ),
-            ),
-          ).copyWith(suffixIconConstraints: const BoxConstraints(minHeight: 32)),
           validator: (v) {
             if (v == null || v.trim().isEmpty) return 'Tag ID wajib diisi';
             return _tagServerError;
           },
         ),
         const SizedBox(height: 6),
-        const Text('ID unik terenkripsi untuk identitas fisik domba di kandang.',
-            style: TextStyle(fontSize: 11.5, color: AppTheme.textGrey)),
+        const Text(
+          'ID unik terenkripsi untuk identitas fisik domba di kandang.',
+          style: TextStyle(fontSize: 11.5, color: AppTheme.textGrey),
+        ),
       ],
     );
   }
@@ -543,7 +694,7 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _label('Nama Domba', required: true),
+        _label('Nama Domba'),
         TextFormField(
           key: const Key('tambah_domba_nama'),
           controller: _namaCtrl,
@@ -555,11 +706,14 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
                 ? null
                 : IconButton(
                     tooltip: 'Kosongkan',
-                    icon: const Icon(Icons.cancel_outlined, size: 20, color: AppTheme.textGrey),
+                    icon: const Icon(
+                      Icons.cancel_outlined,
+                      size: 20,
+                      color: AppTheme.textGrey,
+                    ),
                     onPressed: _namaCtrl.clear,
                   ),
           ),
-          validator: (v) => (v == null || v.trim().isEmpty) ? 'Nama domba wajib diisi' : null,
         ),
       ],
     );
@@ -583,20 +737,32 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
               color: selected ? AppTheme.primaryDark : Colors.transparent,
               borderRadius: BorderRadius.circular(10),
               boxShadow: selected
-                  ? [BoxShadow(color: AppTheme.primaryDark.withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 3))]
+                  ? [
+                      BoxShadow(
+                        color: AppTheme.primaryDark.withValues(alpha: 0.25),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ]
                   : null,
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 18, color: selected ? Colors.white : AppTheme.textDark),
+                Icon(
+                  icon,
+                  size: 18,
+                  color: selected ? Colors.white : AppTheme.textDark,
+                ),
                 const SizedBox(width: 6),
-                Text(text,
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected ? Colors.white : AppTheme.textDark,
-                    )),
+                Text(
+                  text,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? Colors.white : AppTheme.textDark,
+                  ),
+                ),
               ],
             ),
           ),
@@ -613,18 +779,25 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
           decoration: BoxDecoration(
             color: _softGreen,
             borderRadius: BorderRadius.circular(13),
-            border: _showGenderError ? Border.all(color: Colors.red.shade300) : null,
+            border: _showGenderError
+                ? Border.all(color: Colors.red.shade300)
+                : null,
           ),
-          child: Row(children: [
-            option('jantan', 'Jantan', Icons.male),
-            const SizedBox(width: 4),
-            option('betina', 'Betina', Icons.female),
-          ]),
+          child: Row(
+            children: [
+              option('jantan', 'Jantan', Icons.male),
+              const SizedBox(width: 4),
+              option('betina', 'Betina', Icons.female),
+            ],
+          ),
         ),
         if (_showGenderError)
           Padding(
             padding: const EdgeInsets.only(top: 6, left: 12),
-            child: Text('Pilih jenis kelamin', style: TextStyle(fontSize: 12, color: Colors.red.shade700)),
+            child: Text(
+              'Pilih jenis kelamin',
+              style: TextStyle(fontSize: 12, color: Colors.red.shade700),
+            ),
           ),
       ],
     );
@@ -643,20 +816,32 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: _showDateError ? Colors.red.shade300 : const Color(0xFFE5EBE5)),
+              border: Border.all(
+                color: _showDateError
+                    ? Colors.red.shade300
+                    : const Color(0xFFE5EBE5),
+              ),
             ),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
-                    _tanggalLahir != null ? _formatTanggal(_tanggalLahir!) : 'Pilih tanggal lahir',
+                    _tanggalLahir != null
+                        ? _formatTanggal(_tanggalLahir!)
+                        : 'Pilih tanggal lahir',
                     style: TextStyle(
                       fontSize: 15,
-                      color: _tanggalLahir != null ? AppTheme.textDark : const Color(0xFFA3AAA2),
+                      color: _tanggalLahir != null
+                          ? AppTheme.textDark
+                          : const Color(0xFFA3AAA2),
                     ),
                   ),
                 ),
-                const Icon(Icons.calendar_today_outlined, size: 20, color: AppTheme.textDark),
+                const Icon(
+                  Icons.calendar_today_outlined,
+                  size: 20,
+                  color: AppTheme.textDark,
+                ),
               ],
             ),
           ),
@@ -664,7 +849,10 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
         if (_showDateError)
           Padding(
             padding: const EdgeInsets.only(top: 6, left: 12),
-            child: Text('Tanggal lahir wajib diisi', style: TextStyle(fontSize: 12, color: Colors.red.shade700)),
+            child: Text(
+              'Tanggal lahir wajib diisi',
+              style: TextStyle(fontSize: 12, color: Colors.red.shade700),
+            ),
           ),
       ],
     );
@@ -678,7 +866,10 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
         const SizedBox(height: 16),
         _label(
           'Silsilah Awal',
-          trailing: const Text('Verifikasi Tahap Awal', style: TextStyle(fontSize: 11.5, color: AppTheme.textGrey)),
+          trailing: const Text(
+            'Verifikasi Tahap Awal',
+            style: TextStyle(fontSize: 11.5, color: AppTheme.textGrey),
+          ),
         ),
         _ParentCard(
           key: const Key('tambah_domba_sire'),
@@ -686,7 +877,9 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
           icon: Icons.male,
           domba: _usulanSire,
           onTap: () => _pickParent(isSire: true),
-          onClear: _usulanSire == null ? null : () => setState(() => _usulanSire = null),
+          onClear: _usulanSire == null
+              ? null
+              : () => setState(() => _usulanSire = null),
         ),
         const SizedBox(height: 10),
         _ParentCard(
@@ -695,7 +888,9 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
           icon: Icons.female,
           domba: _usulanDam,
           onTap: () => _pickParent(isSire: false),
-          onClear: _usulanDam == null ? null : () => setState(() => _usulanDam = null),
+          onClear: _usulanDam == null
+              ? null
+              : () => setState(() => _usulanDam = null),
         ),
         const SizedBox(height: 8),
         const Row(
@@ -706,7 +901,11 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
             Expanded(
               child: Text(
                 'Opsional. Usulan ini hanya disimpan di perangkat sebagai catatan — silsilah resmi (sire/dam) ditetapkan Admin saat verifikasi.',
-                style: TextStyle(fontSize: 11.5, color: AppTheme.textGrey, height: 1.35),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: AppTheme.textGrey,
+                  height: 1.35,
+                ),
               ),
             ),
           ],
@@ -736,8 +935,12 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
               ),
               selectedColor: AppTheme.primaryDark,
               backgroundColor: _softGreen,
-              side: BorderSide(color: selected ? AppTheme.primaryDark : _softGreenBorder),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              side: BorderSide(
+                color: selected ? AppTheme.primaryDark : _softGreenBorder,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
             );
           }).toList(),
         ),
@@ -758,7 +961,13 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
       padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + bottomInset),
       decoration: BoxDecoration(
         color: Colors.white,
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, -4))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, -4),
+          ),
+        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -771,16 +980,35 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
               onPressed: _submitting ? null : _submit,
               style: ElevatedButton.styleFrom(
                 padding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 elevation: 0,
-                disabledBackgroundColor: AppTheme.primaryDark.withValues(alpha: 0.6),
+                disabledBackgroundColor: AppTheme.primaryDark.withValues(
+                  alpha: 0.6,
+                ),
               ),
               icon: _submitting
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
                   : const Icon(Icons.check_circle_outline, size: 20),
               label: Text(
-                _submitting ? 'Menyimpan...' : (_isAdmin ? 'Simpan Domba' : 'Simpan & Ajukan Verifikasi'),
-                style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: Colors.white),
+                _submitting
+                    ? 'Menyimpan...'
+                    : (_isAdmin
+                          ? 'Simpan Domba'
+                          : 'Simpan & Ajukan Verifikasi'),
+                style: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
               ),
             ),
           ),
@@ -796,11 +1024,16 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
                     style: OutlinedButton.styleFrom(
                       backgroundColor: _softGreen,
                       side: const BorderSide(color: _softGreenBorder),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       foregroundColor: AppTheme.textDark,
                     ),
                     icon: const Icon(Icons.save_outlined, size: 18),
-                    label: const Text('Simpan Draf', style: TextStyle(fontWeight: FontWeight.w600)),
+                    label: const Text(
+                      'Simpan Draf',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ),
               ),
@@ -810,9 +1043,16 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
                   height: 46,
                   child: TextButton(
                     key: const Key('tambah_domba_batal'),
-                    onPressed: _submitting ? null : () => Navigator.pop(context),
-                    style: TextButton.styleFrom(foregroundColor: AppTheme.textDark),
-                    child: const Text('Batal', style: TextStyle(fontWeight: FontWeight.w600)),
+                    onPressed: _submitting
+                        ? null
+                        : () => Navigator.pop(context),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.textDark,
+                    ),
+                    child: const Text(
+                      'Batal',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ),
               ),
@@ -847,7 +1087,10 @@ class _ParentCard extends StatelessWidget {
     final d = domba;
     final subtitle = d == null
         ? 'Ketuk untuk memilih (opsional)'
-        : [d.ras, d.kandang].where((e) => e != null && e.isNotEmpty).join(' · ');
+        : [
+            d.ras,
+            d.kandang,
+          ].where((e) => e != null && e.isNotEmpty).join(' · ');
     return Material(
       color: const Color(0xFFE8F1E6),
       borderRadius: BorderRadius.circular(14),
@@ -873,22 +1116,40 @@ class _ParentCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(roleLabel,
-                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppTheme.textGrey)),
+                    Text(
+                      roleLabel,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                        color: AppTheme.textGrey,
+                      ),
+                    ),
                     const SizedBox(height: 2),
                     Text(
-                      d == null ? 'Belum dipilih' : '${d.tagId ?? '#${d.id}'}${d.nama != null && d.nama != d.tagId ? ' (${d.nama})' : ''}',
+                      d == null
+                          ? 'Belum dipilih'
+                          : '${d.tagId ?? '#${d.id}'}${d.nama != null && d.nama != d.tagId ? ' (${d.nama})' : ''}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
-                        color: d == null ? AppTheme.textGrey : AppTheme.textDark,
+                        color: d == null
+                            ? AppTheme.textGrey
+                            : AppTheme.textDark,
                       ),
                     ),
                     if (subtitle.isNotEmpty)
-                      Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11.5, color: AppTheme.textGrey)),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppTheme.textGrey,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -896,14 +1157,25 @@ class _ParentCard extends StatelessWidget {
                 IconButton(
                   tooltip: 'Hapus usulan',
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.close, size: 18, color: AppTheme.textGrey),
+                  icon: const Icon(
+                    Icons.close,
+                    size: 18,
+                    color: AppTheme.textGrey,
+                  ),
                   onPressed: onClear,
                 ),
               Container(
                 width: 34,
                 height: 34,
-                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                child: Icon(d == null ? Icons.add : Icons.sync, size: 18, color: AppTheme.textDark),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  d == null ? Icons.add : Icons.sync,
+                  size: 18,
+                  color: AppTheme.textDark,
+                ),
               ),
             ],
           ),
@@ -1086,7 +1358,10 @@ class _ParentPickerSheetState extends State<_ParentPickerSheet> {
                   onChanged: _onSearchChanged,
                   decoration: InputDecoration(
                     hintText: 'Cari ID (mis. DMB-00001) atau nama',
-                    prefixIcon: const Icon(Icons.search, color: AppTheme.textGrey),
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      color: AppTheme.textGrey,
+                    ),
                     suffixIcon: _isLoading
                         ? const Padding(
                             padding: EdgeInsets.all(12),
@@ -1097,15 +1372,18 @@ class _ParentPickerSheetState extends State<_ParentPickerSheet> {
                             ),
                           )
                         : _searchCtrl.text.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.clear, size: 18),
-                                onPressed: () {
-                                  _searchCtrl.clear();
-                                  _onSearchChanged('');
-                                },
-                              )
-                            : null,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              _onSearchChanged('');
+                            },
+                          )
+                        : null,
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: 0,
+                      horizontal: 12,
+                    ),
                   ),
                 ),
               ),
@@ -1120,7 +1398,10 @@ class _ParentPickerSheetState extends State<_ParentPickerSheet> {
                 ),
               ),
               ListTile(
-                leading: const Icon(Icons.help_outline, color: AppTheme.textGrey),
+                leading: const Icon(
+                  Icons.help_outline,
+                  color: AppTheme.textGrey,
+                ),
                 title: const Text('Tidak diketahui / kosongkan'),
                 onTap: () => Navigator.pop(context, const _ParentPick(null)),
               ),
@@ -1129,100 +1410,99 @@ class _ParentPickerSheetState extends State<_ParentPickerSheet> {
                 child: _isLoading && _items.isEmpty
                     ? const Center(child: CircularProgressIndicator())
                     : _items.isEmpty
-                        ? const Center(
-                            child: Text(
-                              'Tidak ada kandidat yang cocok.',
-                              style: TextStyle(color: AppTheme.textGrey),
+                    ? const Center(
+                        child: Text(
+                          'Tidak ada kandidat yang cocok.',
+                          style: TextStyle(color: AppTheme.textGrey),
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: _items.length,
+                        separatorBuilder: (_, _) =>
+                            const Divider(height: 1, indent: 72),
+                        itemBuilder: (_, i) {
+                          final d = _items[i];
+                          final selected = d.id == widget.selectedId;
+                          return ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: const Color(0xFFE8F1E6),
+                              child: Icon(
+                                widget.isSire ? Icons.male : Icons.female,
+                                color: AppTheme.primaryDark,
+                              ),
                             ),
-                          )
-                        : ListView.separated(
-                            itemCount: _items.length,
-                            separatorBuilder: (_, _) =>
-                                const Divider(height: 1, indent: 72),
-                            itemBuilder: (_, i) {
-                              final d = _items[i];
-                              final selected = d.id == widget.selectedId;
-                              return ListTile(
-                                leading: CircleAvatar(
-                                  backgroundColor: const Color(0xFFE8F1E6),
-                                  child: Icon(
-                                    widget.isSire ? Icons.male : Icons.female,
-                                    color: AppTheme.primaryDark,
+                            title: Row(
+                              children: [
+                                Text(
+                                  d.tagId ?? '#${d.id}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
                                   ),
                                 ),
-                                title: Row(
-                                  children: [
-                                    Text(
-                                      d.tagId ?? '#${d.id}',
+                                if (d.nama != null && d.nama != d.tagId) ...[
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      '(${d.nama})',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 14,
+                                        fontSize: 13,
+                                        color: AppTheme.textGrey,
                                       ),
                                     ),
-                                    if (d.nama != null && d.nama != d.tagId) ...[
-                                      const SizedBox(width: 6),
-                                      Flexible(
-                                        child: Text(
-                                          '(${d.nama})',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            color: AppTheme.textGrey,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                    const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: d.status == 'non_aktif'
-                                            ? AppTheme.tagGrey
-                                            : AppTheme.tagGreen,
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Text(
-                                        d.status,
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w600,
-                                          color: d.status == 'non_aktif'
-                                              ? AppTheme.textGrey
-                                              : AppTheme.primaryDark,
-                                        ),
-                                      ),
+                                  ),
+                                ],
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: d.status == 'non_aktif'
+                                        ? AppTheme.tagGrey
+                                        : AppTheme.tagGreen,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    d.status,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: d.status == 'non_aktif'
+                                          ? AppTheme.textGrey
+                                          : AppTheme.primaryDark,
                                     ),
-                                  ],
+                                  ),
                                 ),
-                                subtitle: Text(
-                                  [
+                              ],
+                            ),
+                            subtitle: Text(
+                              [
                                     d.ras,
                                     d.kandang,
                                     if (d.statusVerifikasi == 'pending')
                                       'Pending Verifikasi',
                                   ]
-                                      .where((e) => e != null && e.isNotEmpty)
-                                      .join(' · '),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppTheme.textGrey,
-                                  ),
-                                ),
-                                trailing: selected
-                                    ? const Icon(
-                                        Icons.check_circle,
-                                        color: AppTheme.primaryDark,
-                                      )
-                                    : null,
-                                onTap: () =>
-                                    Navigator.pop(context, _ParentPick(d)),
-                              );
-                            },
-                          ),
+                                  .where((e) => e != null && e.isNotEmpty)
+                                  .join(' · '),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.textGrey,
+                              ),
+                            ),
+                            trailing: selected
+                                ? const Icon(
+                                    Icons.check_circle,
+                                    color: AppTheme.primaryDark,
+                                  )
+                                : null,
+                            onTap: () => Navigator.pop(context, _ParentPick(d)),
+                          );
+                        },
+                      ),
               ),
             ],
           ),

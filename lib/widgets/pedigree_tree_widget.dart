@@ -174,7 +174,7 @@ class PedigreeTreeWidget extends StatelessWidget {
               'Belum ada keturunan tercatat',
               style: TextStyle(
                 fontSize: 12,
-                color: AppTheme.textGrey.withOpacity(0.7),
+                color: AppTheme.textGrey.withValues(alpha: 0.7),
                 fontStyle: FontStyle.italic,
               ),
             ),
@@ -216,7 +216,7 @@ class PedigreeTreeWidget extends StatelessWidget {
         boxShadow: isRoot
             ? [
                 BoxShadow(
-                  color: AppTheme.primaryDark.withOpacity(0.2),
+                  color: AppTheme.primaryDark.withValues(alpha: 0.2),
                   blurRadius: 8,
                   offset: const Offset(0, 4),
                 ),
@@ -396,7 +396,7 @@ class _ExpandableChildNodeState extends State<_ExpandableChildNode> {
               decoration: BoxDecoration(
                 border: Border(
                   left: BorderSide(
-                    color: AppTheme.primaryDark.withOpacity(0.3),
+                    color: AppTheme.primaryDark.withValues(alpha: 0.3),
                     width: 2,
                   ),
                 ),
@@ -409,7 +409,7 @@ class _ExpandableChildNodeState extends State<_ExpandableChildNode> {
                       Icon(
                         Icons.subdirectory_arrow_right,
                         size: 16,
-                        color: AppTheme.primaryDark.withOpacity(0.5),
+                        color: AppTheme.primaryDark.withValues(alpha: 0.5),
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -417,7 +417,7 @@ class _ExpandableChildNodeState extends State<_ExpandableChildNode> {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: AppTheme.primaryDark.withOpacity(0.7),
+                          color: AppTheme.primaryDark.withValues(alpha: 0.7),
                         ),
                       ),
                     ],
@@ -450,7 +450,7 @@ class _ExpandableChildNodeState extends State<_ExpandableChildNode> {
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: hasChildren 
-              ? AppTheme.primaryDark.withOpacity(0.3)
+              ? AppTheme.primaryDark.withValues(alpha: 0.3)
               : const Color(0xFFE5EBE5),
             width: hasChildren ? 2 : 1,
           ),
@@ -526,7 +526,7 @@ class _ExpandableChildNodeState extends State<_ExpandableChildNode> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppTheme.primaryDark.withOpacity(0.1),
+                  color: AppTheme.primaryDark.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
