@@ -1,0 +1,199 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:smartbreeding_app/models/domba_model.dart';
+
+DombaModel _domba({
+  String? sumberEntri,
+  bool isFoundationStock = false,
+  int? sireId,
+  int? damId,
+}) {
+  return DombaModel(
+    id: 501,
+    tagId: 'D-2001',
+    nama: 'Domba Lama',
+    jenisKelamin: 'betina',
+    tanggalLahir: '2026-01-10',
+    ras: 'Dorper',
+    kandang: 'Kandang A',
+    status: 'aktif',
+    sumberEntri: sumberEntri,
+    statusVerifikasi: 'terverifikasi',
+    isFoundationStock: isFoundationStock,
+    sireId: sireId,
+    damId: damId,
+  );
+}
+
+Map<String, dynamic> _payload({
+  required DombaModel original,
+  bool isFoundationStock = false,
+  int? sireId,
+  int? damId,
+  String nama = 'Domba Lama',
+}) {
+  return buildDombaUpdatePayload(
+    original: original,
+    tagId: 'D-2001',
+    nama: nama,
+    jenisKelamin: 'betina',
+    status: 'aktif',
+    isFoundationStock: isFoundationStock,
+    tanggalLahir: '2026-01-10',
+    ras: 'Dorper',
+    kandang: 'Kandang A',
+    sireId: sireId,
+    damId: damId,
+  );
+}
+
+void main() {
+  test('payload peternak create tidak mengirim tetua atau foundation stock', () {
+    final payload = buildDombaCreatePayload(
+      isAdmin: false,
+      tagId: 'D-2001',
+      nama: 'Domba Baru',
+      jenisKelamin: 'betina',
+      tanggalLahir: '2026-01-10',
+      ras: 'Dorper',
+      kandang: 'Kandang A',
+      sireId: 12,
+      damId: 34,
+      isFoundationStock: false,
+    );
+
+    expect(payload.containsKey('sire_id'), isFalse);
+    expect(payload.containsKey('dam_id'), isFalse);
+    expect(payload.containsKey('is_foundation_stock'), isFalse);
+  });
+
+  test('payload admin create mengirim tetua dengan jenis kelamin sesuai', () {
+    final payload = buildDombaCreatePayload(
+      isAdmin: true,
+      tagId: 'D-2002',
+      nama: 'Domba Baru',
+      jenisKelamin: 'betina',
+      tanggalLahir: '2026-01-10',
+      ras: 'Dorper',
+      kandang: 'Kandang A',
+      sireId: 12,
+      damId: 34,
+      isFoundationStock: false,
+      sireGender: 'jantan',
+      damGender: 'betina',
+    );
+
+    expect(payload['sire_id'], 12);
+    expect(payload['dam_id'], 34);
+    expect(payload['is_foundation_stock'], isFalse);
+  });
+
+  test('foundation stock admin menghapus tetua dari payload create', () {
+    final payload = buildDombaCreatePayload(
+      isAdmin: true,
+      tagId: 'D-2002',
+      nama: 'Domba Baru',
+      jenisKelamin: 'betina',
+      tanggalLahir: '2026-01-10',
+      ras: null,
+      kandang: null,
+      sireId: 12,
+      damId: 34,
+      isFoundationStock: true,
+    );
+
+    expect(payload.containsKey('sire_id'), isFalse);
+    expect(payload.containsKey('dam_id'), isFalse);
+    expect(payload['is_foundation_stock'], isTrue);
+  });
+
+  test('admin create menolak tetua dengan jenis kelamin tidak sesuai', () {
+    expect(
+      () => buildDombaCreatePayload(
+        isAdmin: true,
+        tagId: 'D-2002',
+        nama: 'Domba Baru',
+        jenisKelamin: 'betina',
+        tanggalLahir: '2026-01-10',
+        ras: null,
+        kandang: null,
+        sireId: 12,
+        damId: 34,
+        isFoundationStock: false,
+        sireGender: 'betina',
+        damGender: 'jantan',
+      ),
+      throwsArgumentError,
+    );
+  });
+
+  test('kelahiran tercatat tidak boleh mengubah tetua', () {
+    final domba = _domba(
+      sumberEntri: 'kelahiran_tercatat',
+      sireId: 12,
+      damId: 34,
+    );
+
+    expect(canEditDombaParents(domba), isFalse);
+    final payload = _payload(
+      original: domba,
+      isFoundationStock: true,
+      sireId: 99,
+      damId: 100,
+    );
+    expect(payload.containsKey('sire_id'), isFalse);
+    expect(payload.containsKey('dam_id'), isFalse);
+    expect(payload.containsKey('is_foundation_stock'), isFalse);
+  });
+
+  test('menetapkan tetua menormalisasi foundation stock menjadi false', () {
+    final domba = _domba(
+      isFoundationStock: true,
+      sireId: null,
+      damId: null,
+    );
+
+    final payload = _payload(
+      original: domba,
+      isFoundationStock: true,
+      sireId: 12,
+      damId: 34,
+    );
+
+    expect(payload['is_foundation_stock'], isFalse);
+    expect(payload['sire_id'], 12);
+    expect(payload['dam_id'], 34);
+  });
+
+  test('mengaktifkan foundation stock mengosongkan tetua', () {
+    final domba = _domba(sireId: 12, damId: 34);
+
+    final payload = _payload(
+      original: domba,
+      isFoundationStock: true,
+    );
+
+    expect(payload['is_foundation_stock'], isTrue);
+    expect(payload['sire_id'], isNull);
+    expect(payload['dam_id'], isNull);
+  });
+
+  test('fallback merge mempertahankan field domba yang tidak dikirim', () {
+    final original = _domba(
+      sumberEntri: 'non_kelahiran',
+      sireId: 12,
+      damId: 34,
+    );
+
+    final merged = mergeDombaUpdatePayload(
+      original,
+      {'nama': 'Nama Baru'},
+    );
+
+    expect(merged.nama, 'Nama Baru');
+    expect(merged.tagId, original.tagId);
+    expect(merged.jenisKelamin, original.jenisKelamin);
+    expect(merged.status, original.status);
+    expect(merged.sireId, original.sireId);
+    expect(merged.damId, original.damId);
+  });
+}
