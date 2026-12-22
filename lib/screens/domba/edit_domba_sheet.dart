@@ -88,7 +88,9 @@ class _EditDombaSheetState extends ConsumerState<EditDombaSheet> {
     _kandangCtrl = TextEditingController(text: d.kandang ?? '');
     _jenisKelamin = d.jenisKelamin.toLowerCase() == 'betina' ? 'betina' : 'jantan';
     _status = d.status;
-    _isFoundationStock = d.isFoundationStock;
+    _isFoundationStock = canEditDombaParents(d)
+        ? d.isFoundationStock
+        : false;
     _ras = d.ras;
 
     if (d.tanggalLahir != null && d.tanggalLahir!.isNotEmpty) {
@@ -130,6 +132,8 @@ class _EditDombaSheetState extends ConsumerState<EditDombaSheet> {
   }
 
   Future<void> _pickParent({required bool isSire}) async {
+    if (!canEditDombaParents(widget.domba)) return;
+
     final picked = await showModalBottomSheet<DombaModel>(
       context: context,
       isScrollControlled: true,
@@ -168,30 +172,19 @@ class _EditDombaSheetState extends ConsumerState<EditDombaSheet> {
     final newNama = _namaCtrl.text.trim();
     final newKandang = _kandangCtrl.text.trim();
     final newTanggal = _tanggalLahir != null ? _isoDate(_tanggalLahir!) : null;
-    final newSireId = _isFoundationStock ? null : _sire?.id;
-    final newDamId = _isFoundationStock ? null : _dam?.id;
-
-    final payload = <String, dynamic>{};
-    if (newTag != (orig.tagId ?? '').trim()) payload['tag_id'] = newTag;
-    if (newNama != (orig.nama ?? '').trim()) payload['nama'] = newNama;
-    if (_jenisKelamin != orig.jenisKelamin.toLowerCase()) {
-      payload['jenis_kelamin'] = _jenisKelamin;
-    }
-    if (_status != orig.status) payload['status'] = _status;
-    if (_isFoundationStock != orig.isFoundationStock) {
-      payload['is_foundation_stock'] = _isFoundationStock;
-    }
-    if (newTanggal != null && newTanggal != orig.tanggalLahir) {
-      payload['tanggal_lahir'] = newTanggal;
-    }
-    if (_ras != null && _ras != orig.ras) {
-      payload['ras'] = _ras;
-    }
-    if (newKandang != (orig.kandang ?? '').trim()) {
-      payload['kandang'] = newKandang.isEmpty ? null : newKandang;
-    }
-    if (newSireId != orig.sireId) payload['sire_id'] = newSireId;
-    if (newDamId != orig.damId) payload['dam_id'] = newDamId;
+    final payload = buildDombaUpdatePayload(
+      original: orig,
+      tagId: newTag,
+      nama: newNama,
+      jenisKelamin: _jenisKelamin,
+      status: _status,
+      isFoundationStock: _isFoundationStock,
+      tanggalLahir: newTanggal,
+      ras: _ras,
+      kandang: newKandang,
+      sireId: _isFoundationStock ? null : _sire?.id,
+      damId: _isFoundationStock ? null : _dam?.id,
+    );
 
     if (payload.isEmpty) {
       setState(() => _submitting = false);
@@ -212,22 +205,7 @@ class _EditDombaSheetState extends ConsumerState<EditDombaSheet> {
       if (result['data'] is Map<String, dynamic>) {
         updatedDomba = DombaModel.fromJson(result['data']);
       } else {
-        // Fallback merge
-        updatedDomba = DombaModel(
-          id: widget.domba.id,
-          tagId: payload['tag_id'],
-          nama: payload['nama'],
-          jenisKelamin: payload['jenis_kelamin'],
-          tanggalLahir: payload['tanggal_lahir'] ?? widget.domba.tanggalLahir,
-          ras: payload['ras'] ?? widget.domba.ras,
-          kandang: payload['kandang'] ?? widget.domba.kandang,
-          status: payload['status'],
-          sumberEntri: widget.domba.sumberEntri,
-          statusVerifikasi: widget.domba.statusVerifikasi,
-          isFoundationStock: payload['is_foundation_stock'],
-          sireId: payload['sire_id'],
-          damId: payload['dam_id'],
-        );
+        updatedDomba = mergeDombaUpdatePayload(widget.domba, payload);
       }
 
       Navigator.pop(context, updatedDomba);
@@ -704,6 +682,8 @@ class _EditDombaSheetState extends ConsumerState<EditDombaSheet> {
   }
 
   Widget _buildSilsilahSection() {
+    final canEditParents = canEditDombaParents(widget.domba);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -715,21 +695,25 @@ class _EditDombaSheetState extends ConsumerState<EditDombaSheet> {
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Foundation Stock (Ternak Luar)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-          subtitle: const Text(
-            'Centang jika ternak ini didatangkan dari luar tanpa silsilah tetua (F=0, tanpa sire/dam).',
+          subtitle: Text(
+            canEditParents
+                ? 'Centang jika ternak ini didatangkan dari luar tanpa silsilah tetua (F=0, tanpa sire/dam).'
+                : 'Tetua domba kelahiran tercatat tidak dapat diubah.',
             style: TextStyle(fontSize: 11.5, color: AppTheme.textGrey),
           ),
           value: _isFoundationStock,
           activeColor: AppTheme.primaryDark,
-          onChanged: (val) {
-            setState(() {
-              _isFoundationStock = val ?? false;
-              if (_isFoundationStock) {
-                _sire = null;
-                _dam = null;
-              }
-            });
-          },
+          onChanged: canEditParents
+              ? (val) {
+                  setState(() {
+                    _isFoundationStock = val ?? false;
+                    if (_isFoundationStock) {
+                      _sire = null;
+                      _dam = null;
+                    }
+                  });
+                }
+              : null,
         ),
 
         if (!_isFoundationStock) ...[
@@ -739,8 +723,10 @@ class _EditDombaSheetState extends ConsumerState<EditDombaSheet> {
             icon: Icons.male,
             domba: _sire,
             fallbackId: widget.domba.sireId,
-            onTap: () => _pickParent(isSire: true),
-            onClear: _sire == null && widget.domba.sireId == null
+            onTap: canEditParents
+                ? () => _pickParent(isSire: true)
+                : () {},
+            onClear: !canEditParents || (_sire == null && widget.domba.sireId == null)
                 ? null
                 : () => setState(() {
                       _sire = null;
@@ -752,8 +738,10 @@ class _EditDombaSheetState extends ConsumerState<EditDombaSheet> {
             icon: Icons.female,
             domba: _dam,
             fallbackId: widget.domba.damId,
-            onTap: () => _pickParent(isSire: false),
-            onClear: _dam == null && widget.domba.damId == null
+            onTap: canEditParents
+                ? () => _pickParent(isSire: false)
+                : () {},
+            onClear: !canEditParents || (_dam == null && widget.domba.damId == null)
                 ? null
                 : () => setState(() {
                       _dam = null;

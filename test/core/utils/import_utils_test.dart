@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hello_flutter_4342511002/core/utils/import_utils.dart';
+import 'package:smartbreeding_app/core/utils/import_utils.dart';
 
 void main() {
   group('Konstanta batas impor', () {

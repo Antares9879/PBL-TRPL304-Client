@@ -13,10 +13,8 @@ import '../../theme/app_theme.dart';
 
 /// Bottom sheet "Tambah Domba Baru" (Modul 1).
 ///
-/// Sesuai kontrak `POST /domba`: yang dikirim ke server hanya
-/// `tag_id, nama, jenis_kelamin, tanggal_lahir, ras, kandang`.
-/// `sire_id`/`dam_id` TIDAK dikirim — "Silsilah Awal" hanya usulan yang
-/// disimpan lokal di perangkat; silsilah resmi ditetapkan Admin saat verifikasi.
+/// Peternak hanya mengirim biodata dasar. Admin dapat menetapkan
+/// sire/dam/foundation stock saat pembuatan sesuai kontrak `POST /domba`.
 class TambahDombaSheet extends ConsumerStatefulWidget {
   const TambahDombaSheet({super.key});
 
@@ -74,6 +72,7 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
   String? _ras;
   DombaModel? _usulanSire;
   DombaModel? _usulanDam;
+  bool _isFoundationStock = false;
 
   bool _submitting = false;
   bool _draftLoaded = false;
@@ -104,7 +103,8 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
   List<DombaModel> get _loadedDomba =>
       ref.read(dombaListProvider).asData?.value ?? const <DombaModel>[];
 
-  bool get _isAdmin => ref.read(authProvider).user?.role == 'admin';
+  bool get _isAdmin =>
+      ref.read(authProvider).user?.role.toLowerCase() == 'admin';
 
   /// Usulan tag berikutnya berdasar pola `PREFIX-ANGKA` yang paling sering
   /// muncul di data yang sudah dimuat. Tetap bisa diubah pengguna; keunikan
@@ -199,6 +199,7 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
         _ras = j['ras'];
         _usulanSire = _dombaFromRef(j['usulan_sire']);
         _usulanDam = _dombaFromRef(j['usulan_dam']);
+        _isFoundationStock = j['is_foundation_stock'] == true;
         _draftLoaded = true;
       });
     } catch (_) {
@@ -221,6 +222,7 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
         'kandang': _kandangCtrl.text.trim(),
         'usulan_sire': _dombaRef(_usulanSire),
         'usulan_dam': _dombaRef(_usulanDam),
+        'is_foundation_stock': _isFoundationStock,
         'disimpan_pada': DateTime.now().toIso8601String(),
       }),
     );
@@ -249,6 +251,7 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
       _ras = null;
       _usulanSire = null;
       _usulanDam = null;
+      _isFoundationStock = false;
     });
   }
 
@@ -264,16 +267,30 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
 
     setState(() => _submitting = true);
 
-    // Payload persis mengikuti kontrak POST /domba — tanpa sire_id/dam_id.
-    final payload = <String, dynamic>{
-      'tag_id': _tagCtrl.text.trim(),
-      if (_namaCtrl.text.trim().isNotEmpty) 'nama': _namaCtrl.text.trim(),
-      'jenis_kelamin': _jenisKelamin,
-      'tanggal_lahir': _isoDate(_tanggalLahir!),
-      if (_ras != null) 'ras': _ras,
-      if (_kandangCtrl.text.trim().isNotEmpty)
-        'kandang': _kandangCtrl.text.trim(),
-    };
+    late final Map<String, dynamic> payload;
+    try {
+      payload = buildDombaCreatePayload(
+        isAdmin: _isAdmin,
+        tagId: _tagCtrl.text.trim(),
+        nama: _namaCtrl.text.trim(),
+        jenisKelamin: _jenisKelamin!,
+        tanggalLahir: _isoDate(_tanggalLahir!),
+        ras: _ras,
+        kandang: _kandangCtrl.text.trim(),
+        sireId: _isFoundationStock ? null : _usulanSire?.id,
+        damId: _isFoundationStock ? null : _usulanDam?.id,
+        isFoundationStock: _isFoundationStock,
+        sireGender: _usulanSire?.jenisKelamin,
+        damGender: _usulanDam?.jenisKelamin,
+      );
+    } on ArgumentError catch (error) {
+      setState(() => _submitting = false);
+      final message = error.message?.toString() ?? 'Tetua tidak sesuai jenis kelamin.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+      return;
+    }
 
     final result = await ref.read(dombaServiceProvider).tambahDomba(payload);
     if (!mounted) return;
@@ -295,7 +312,9 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_draftKey);
     final newId = (result['data'] is Map) ? result['data']['id'] : null;
-    if (newId != null && (_usulanSire != null || _usulanDam != null)) {
+    if (!_isAdmin &&
+        newId != null &&
+        (_usulanSire != null || _usulanDam != null)) {
       await prefs.setString(
         '$_usulanPrefix$newId',
         jsonEncode({
@@ -354,7 +373,9 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => _ParentPickerSheet(
-        title: isSire ? 'Usulan Pejantan (Sire)' : 'Usulan Induk (Dam)',
+        title: _isAdmin
+            ? (isSire ? 'Pilih Pejantan (Sire)' : 'Pilih Indukan (Dam)')
+            : (isSire ? 'Usulan Pejantan (Sire)' : 'Usulan Induk (Dam)'),
         isSire: isSire,
         initialCandidates: candidates,
         selectedId: (isSire ? _usulanSire : _usulanDam)?.id,
@@ -441,22 +462,24 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Tambah Domba Baru',
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.w800,
                         color: AppTheme.textDark,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     Text(
-                      'Isi biodata ternak. Data silsilah akan diverifikasi oleh Admin.',
-                      style: TextStyle(
+                      _isAdmin
+                          ? 'Isi biodata dan tetapkan tetua resmi jika diperlukan.'
+                          : 'Isi biodata ternak. Data silsilah akan diverifikasi oleh Admin.',
+                      style: const TextStyle(
                         fontSize: 13.5,
                         color: AppTheme.textGrey,
                         height: 1.35,
@@ -517,6 +540,8 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
   }
 
   Widget _buildInfoBanner() {
+    final isAdmin = _isAdmin;
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -541,23 +566,27 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
             ),
           ),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'REGISTRASI TERNAK MANDIRI',
-                  style: TextStyle(
+                  isAdmin
+                      ? 'REGISTRASI TERNAK ADMIN'
+                      : 'REGISTRASI TERNAK MANDIRI',
+                  style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.6,
                     color: AppTheme.primaryDark,
                   ),
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Text(
-                  'Isi biodata dasar. Silsilah akan diverifikasi sebelum masuk breeding aktif.',
-                  style: TextStyle(
+                  isAdmin
+                      ? 'Isi biodata dan tetapkan tetua resmi saat domba dibuat.'
+                      : 'Isi biodata dasar. Silsilah akan diverifikasi sebelum masuk breeding aktif.',
+                  style: const TextStyle(
                     fontSize: 12,
                     color: _accentGreen,
                     height: 1.35,
@@ -859,49 +888,78 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
   }
 
   Widget _buildSilsilahSection() {
+    final isAdmin = _isAdmin;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(height: 1, color: const Color(0xFFEDF1EC)),
         const SizedBox(height: 16),
         _label(
-          'Silsilah Awal',
-          trailing: const Text(
-            'Verifikasi Tahap Awal',
-            style: TextStyle(fontSize: 11.5, color: AppTheme.textGrey),
+          isAdmin ? 'Silsilah & Tetua' : 'Silsilah Awal',
+          trailing: Text(
+            isAdmin ? 'Penetapan Admin' : 'Verifikasi Tahap Awal',
+            style: const TextStyle(fontSize: 11.5, color: AppTheme.textGrey),
           ),
         ),
-        _ParentCard(
-          key: const Key('tambah_domba_sire'),
-          roleLabel: 'PEJANTAN (SIRE)',
-          icon: Icons.male,
-          domba: _usulanSire,
-          onTap: () => _pickParent(isSire: true),
-          onClear: _usulanSire == null
-              ? null
-              : () => setState(() => _usulanSire = null),
-        ),
-        const SizedBox(height: 10),
-        _ParentCard(
-          key: const Key('tambah_domba_dam'),
-          roleLabel: 'INDUK (DAM)',
-          icon: Icons.female,
-          domba: _usulanDam,
-          onTap: () => _pickParent(isSire: false),
-          onClear: _usulanDam == null
-              ? null
-              : () => setState(() => _usulanDam = null),
-        ),
+        if (isAdmin)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text(
+              'Foundation Stock (Ternak Luar)',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+            ),
+            subtitle: const Text(
+              'Ternak dari luar tanpa sire/dam.',
+              style: TextStyle(fontSize: 11.5, color: AppTheme.textGrey),
+            ),
+            value: _isFoundationStock,
+            activeColor: AppTheme.primaryDark,
+            onChanged: (value) {
+              setState(() {
+                _isFoundationStock = value ?? false;
+                if (_isFoundationStock) {
+                  _usulanSire = null;
+                  _usulanDam = null;
+                }
+              });
+            },
+          ),
+        if (!_isFoundationStock || !isAdmin) ...[
+          _ParentCard(
+            key: const Key('tambah_domba_sire'),
+            roleLabel: 'PEJANTAN (SIRE)',
+            icon: Icons.male,
+            domba: _usulanSire,
+            onTap: () => _pickParent(isSire: true),
+            onClear: _usulanSire == null
+                ? null
+                : () => setState(() => _usulanSire = null),
+          ),
+          const SizedBox(height: 10),
+          _ParentCard(
+            key: const Key('tambah_domba_dam'),
+            roleLabel: 'INDUK (DAM)',
+            icon: Icons.female,
+            domba: _usulanDam,
+            onTap: () => _pickParent(isSire: false),
+            onClear: _usulanDam == null
+                ? null
+                : () => setState(() => _usulanDam = null),
+          ),
+        ],
         const SizedBox(height: 8),
-        const Row(
+        Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.info_outline, size: 14, color: AppTheme.textGrey),
-            SizedBox(width: 6),
+            const Icon(Icons.info_outline, size: 14, color: AppTheme.textGrey),
+            const SizedBox(width: 6),
             Expanded(
               child: Text(
-                'Opsional. Usulan ini hanya disimpan di perangkat sebagai catatan — silsilah resmi (sire/dam) ditetapkan Admin saat verifikasi.',
-                style: TextStyle(
+                isAdmin
+                    ? 'Tetua dipilih berdasarkan jenis kelamin dan dapat ditetapkan langsung saat domba dibuat.'
+                    : 'Opsional. Usulan ini hanya disimpan di perangkat sebagai catatan — tetua resmi ditetapkan Admin saat verifikasi.',
+                style: const TextStyle(
                   fontSize: 11.5,
                   color: AppTheme.textGrey,
                   height: 1.35,

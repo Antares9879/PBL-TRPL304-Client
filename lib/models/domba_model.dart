@@ -69,3 +69,118 @@ class DombaModel {
     };
   }
 }
+
+bool canEditDombaParents(DombaModel domba) =>
+    domba.sumberEntri != 'kelahiran_tercatat';
+
+Map<String, dynamic> buildDombaUpdatePayload({
+  required DombaModel original,
+  required String tagId,
+  required String nama,
+  required String jenisKelamin,
+  required String status,
+  required bool isFoundationStock,
+  required String? tanggalLahir,
+  required String? ras,
+  required String? kandang,
+  required int? sireId,
+  required int? damId,
+}) {
+  final payload = <String, dynamic>{};
+
+  if (tagId != (original.tagId ?? '').trim()) payload['tag_id'] = tagId;
+  if (nama != (original.nama ?? '').trim()) payload['nama'] = nama;
+  if (jenisKelamin != original.jenisKelamin.toLowerCase()) {
+    payload['jenis_kelamin'] = jenisKelamin;
+  }
+  if (status != original.status) payload['status'] = status;
+  if (tanggalLahir != null && tanggalLahir != original.tanggalLahir) {
+    payload['tanggal_lahir'] = tanggalLahir;
+  }
+  if (ras != null && ras != original.ras) payload['ras'] = ras;
+  if (kandang != (original.kandang ?? '').trim()) {
+    payload['kandang'] = kandang?.isEmpty == true ? null : kandang;
+  }
+
+  if (!canEditDombaParents(original)) return payload;
+
+  var normalizedFoundation = isFoundationStock;
+  var normalizedSireId = sireId;
+  var normalizedDamId = damId;
+
+  if (normalizedSireId != null || normalizedDamId != null) {
+    normalizedFoundation = false;
+  }
+  if (normalizedFoundation) {
+    normalizedSireId = null;
+    normalizedDamId = null;
+  }
+
+  if (normalizedFoundation != original.isFoundationStock) {
+    payload['is_foundation_stock'] = normalizedFoundation;
+  }
+  if (normalizedSireId != original.sireId) {
+    payload['sire_id'] = normalizedSireId;
+  }
+  if (normalizedDamId != original.damId) {
+    payload['dam_id'] = normalizedDamId;
+  }
+
+  return payload;
+}
+
+DombaModel mergeDombaUpdatePayload(
+  DombaModel original,
+  Map<String, dynamic> payload,
+) {
+  final merged = <String, dynamic>{
+    ...original.toJson(),
+    ...payload,
+  };
+  return DombaModel.fromJson(merged);
+}
+
+Map<String, dynamic> buildDombaCreatePayload({
+  required bool isAdmin,
+  required String tagId,
+  required String nama,
+  required String jenisKelamin,
+  required String tanggalLahir,
+  required String? ras,
+  required String? kandang,
+  int? sireId,
+  int? damId,
+  bool isFoundationStock = false,
+  String? sireGender,
+  String? damGender,
+}) {
+  final payload = <String, dynamic>{
+    'tag_id': tagId,
+    if (nama.isNotEmpty) 'nama': nama,
+    'jenis_kelamin': jenisKelamin,
+    'tanggal_lahir': tanggalLahir,
+  };
+  if (ras != null) payload['ras'] = ras;
+  if (kandang?.isNotEmpty == true) payload['kandang'] = kandang;
+
+  if (!isAdmin) return payload;
+
+  if (isFoundationStock) {
+    payload['is_foundation_stock'] = true;
+    return payload;
+  }
+
+  if (sireId != null && sireGender != null &&
+      sireGender.toLowerCase() != 'jantan') {
+    throw ArgumentError('Sire harus berjenis kelamin jantan');
+  }
+  if (damId != null && damGender != null &&
+      damGender.toLowerCase() != 'betina') {
+    throw ArgumentError('Dam harus berjenis kelamin betina');
+  }
+
+  payload['is_foundation_stock'] = false;
+  if (sireId != null) payload['sire_id'] = sireId;
+  if (damId != null) payload['dam_id'] = damId;
+  return payload;
+}

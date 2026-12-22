@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hello_flutter_4342511002/models/audit_log_model.dart';
+import 'package:smartbreeding_app/models/audit_log_model.dart';
 
 void main() {
   group('AuditLogModel.fromJson', () {

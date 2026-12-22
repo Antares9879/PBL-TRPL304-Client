@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hello_flutter_4342511002/services/auth_service.dart';
+import 'package:smartbreeding_app/services/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
