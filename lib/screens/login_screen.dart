@@ -13,8 +13,8 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _emailController = TextEditingController(text: 'farhan123@gmail.com');
-  final _passwordController = TextEditingController(text: 'password');
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   bool _obscurePassword = true;
   String _activeBaseUrl = ApiService.productionBaseUrl;
@@ -152,16 +152,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   void _onLogin() async {
     if (!_formKey.currentState!.validate()) return;
-    
-    // Support quick bypass demo jika diinginkan pengguna
-    if ((_emailController.text == 'admin@rahayuagro.id' && _passwordController.text == 'admin') ||
-        (_emailController.text == 'demo' && _passwordController.text == 'demo')) {
-      context.go('/');
-      return;
-    }
 
     final success = await ref.read(authProvider.notifier).login(
-      _emailController.text,
+      _emailController.text.trim(),
       _passwordController.text,
     );
 
@@ -171,13 +164,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final error = ref.read(authProvider).error;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error ?? 'Login gagal. Cek koneksi server atau gunakan tombol "Masuk Mode Demo".'),
-          action: SnackBarAction(
-            label: 'Mode Demo',
-            textColor: Colors.amberAccent,
-            onPressed: () {
-              context.go('/');
-            },
+          content: Text(
+            error ?? 'Login gagal. Periksa email, kata sandi, atau koneksi server.',
           ),
           duration: const Duration(seconds: 5),
         ),
@@ -367,35 +355,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       Icon(Icons.arrow_forward, size: 20),
                                     ],
                                   ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              side: const BorderSide(color: AppTheme.primaryDark),
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                            onPressed: () {
-                              context.go('/');
-                            },
-                            child: const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.explore_outlined, color: AppTheme.primaryDark, size: 18),
-                                SizedBox(width: 8),
-                                Text(
-                                  'Jelajahi UI (Mode Demo)',
-                                  style: TextStyle(
-                                    color: AppTheme.primaryDark,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ],
-                            ),
                           ),
                         ),
                       ],
