@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hello_flutter_4342511002/screens/splash_screen.dart';
+import 'package:smartbreeding_app/screens/splash_screen.dart';
 
 void main() {
   testWidgets('App logo assets are bundled and render without error', (tester) async {
