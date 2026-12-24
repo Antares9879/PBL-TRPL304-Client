@@ -6,13 +6,16 @@ DombaModel _domba({
   bool isFoundationStock = false,
   int? sireId,
   int? damId,
+  int id = 501,
+  String? tanggalLahir = '2026-01-10',
+  String? createdAt = '2026-01-10T08:00:00Z',
 }) {
   return DombaModel(
-    id: 501,
+    id: id,
     tagId: 'D-2001',
     nama: 'Domba Lama',
     jenisKelamin: 'betina',
-    tanggalLahir: '2026-01-10',
+    tanggalLahir: tanggalLahir,
     ras: 'Dorper',
     kandang: 'Kandang A',
     status: 'aktif',
@@ -21,6 +24,7 @@ DombaModel _domba({
     isFoundationStock: isFoundationStock,
     sireId: sireId,
     damId: damId,
+    createdAt: createdAt,
   );
 }
 
@@ -47,24 +51,59 @@ Map<String, dynamic> _payload({
 }
 
 void main() {
-  test('payload peternak create tidak mengirim tetua atau foundation stock', () {
-    final payload = buildDombaCreatePayload(
-      isAdmin: false,
-      tagId: 'D-2001',
-      nama: 'Domba Baru',
-      jenisKelamin: 'betina',
-      tanggalLahir: '2026-01-10',
-      ras: 'Dorper',
-      kandang: 'Kandang A',
-      sireId: 12,
-      damId: 34,
-      isFoundationStock: false,
+  test('filter tanggal lahir memakai batas inklusif', () {
+    final dombas = [
+      _domba(id: 1, tanggalLahir: '2025-12-31'),
+      _domba(id: 2, tanggalLahir: '2026-01-10'),
+      _domba(id: 3, tanggalLahir: '2026-02-01'),
+      _domba(id: 4, tanggalLahir: null),
+    ];
+
+    final filtered = filterDombasByBirthDateRange(
+      dombas,
+      DateTime(2026, 1, 10),
+      DateTime(2026, 2, 1),
     );
 
-    expect(payload.containsKey('sire_id'), isFalse);
-    expect(payload.containsKey('dam_id'), isFalse);
-    expect(payload.containsKey('is_foundation_stock'), isFalse);
+    expect(filtered.map((d) => d.id), [2, 3]);
   });
+
+  test('sort domba berdasarkan ID dan menempatkan tanggal kosong terakhir', () {
+    final dombas = [
+      _domba(id: 3, tanggalLahir: null),
+      _domba(id: 1, tanggalLahir: '2026-02-01'),
+      _domba(id: 2, tanggalLahir: '2026-01-10'),
+    ];
+
+    final idAscending = sortDombas(dombas, 'id', 'asc');
+    final idDescending = sortDombas(dombas, 'id', 'desc');
+    final birthAscending = sortDombas(dombas, 'tanggal_lahir', 'asc');
+
+    expect(idAscending.map((d) => d.id), [1, 2, 3]);
+    expect(idDescending.map((d) => d.id), [3, 2, 1]);
+    expect(birthAscending.map((d) => d.id), [2, 1, 3]);
+  });
+  test(
+    'payload peternak create tidak mengirim tetua atau foundation stock',
+    () {
+      final payload = buildDombaCreatePayload(
+        isAdmin: false,
+        tagId: 'D-2001',
+        nama: 'Domba Baru',
+        jenisKelamin: 'betina',
+        tanggalLahir: '2026-01-10',
+        ras: 'Dorper',
+        kandang: 'Kandang A',
+        sireId: 12,
+        damId: 34,
+        isFoundationStock: false,
+      );
+
+      expect(payload.containsKey('sire_id'), isFalse);
+      expect(payload.containsKey('dam_id'), isFalse);
+      expect(payload.containsKey('is_foundation_stock'), isFalse);
+    },
+  );
 
   test('payload admin create mengirim tetua dengan jenis kelamin sesuai', () {
     final payload = buildDombaCreatePayload(
@@ -146,11 +185,7 @@ void main() {
   });
 
   test('menetapkan tetua menormalisasi foundation stock menjadi false', () {
-    final domba = _domba(
-      isFoundationStock: true,
-      sireId: null,
-      damId: null,
-    );
+    final domba = _domba(isFoundationStock: true, sireId: null, damId: null);
 
     final payload = _payload(
       original: domba,
@@ -167,10 +202,7 @@ void main() {
   test('mengaktifkan foundation stock mengosongkan tetua', () {
     final domba = _domba(sireId: 12, damId: 34);
 
-    final payload = _payload(
-      original: domba,
-      isFoundationStock: true,
-    );
+    final payload = _payload(original: domba, isFoundationStock: true);
 
     expect(payload['is_foundation_stock'], isTrue);
     expect(payload['sire_id'], isNull);
@@ -184,10 +216,7 @@ void main() {
       damId: 34,
     );
 
-    final merged = mergeDombaUpdatePayload(
-      original,
-      {'nama': 'Nama Baru'},
-    );
+    final merged = mergeDombaUpdatePayload(original, {'nama': 'Nama Baru'});
 
     expect(merged.nama, 'Nama Baru');
     expect(merged.tagId, original.tagId);
