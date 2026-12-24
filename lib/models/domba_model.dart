@@ -133,11 +133,74 @@ DombaModel mergeDombaUpdatePayload(
   DombaModel original,
   Map<String, dynamic> payload,
 ) {
-  final merged = <String, dynamic>{
-    ...original.toJson(),
-    ...payload,
-  };
+  final merged = <String, dynamic>{...original.toJson(), ...payload};
   return DombaModel.fromJson(merged);
+}
+
+List<DombaModel> filterDombasByBirthDateRange(
+  List<DombaModel> dombas,
+  DateTime? start,
+  DateTime? end,
+) {
+  if (start == null && end == null) return List<DombaModel>.from(dombas);
+
+  return dombas.where((domba) {
+    final rawDate = domba.tanggalLahir;
+    if (rawDate == null || rawDate.isEmpty) return false;
+    final date = DateTime.tryParse(rawDate);
+    if (date == null) return false;
+
+    final birthDate = DateTime(date.year, date.month, date.day);
+    final startDate = start == null
+        ? null
+        : DateTime(start.year, start.month, start.day);
+    final endDate = end == null ? null : DateTime(end.year, end.month, end.day);
+    if (startDate != null && birthDate.isBefore(startDate)) return false;
+    if (endDate != null && birthDate.isAfter(endDate)) return false;
+    return true;
+  }).toList();
+}
+
+List<DombaModel> sortDombas(
+  List<DombaModel> dombas,
+  String field,
+  String direction,
+) {
+  final ascending = direction == 'asc';
+  final sorted = List<DombaModel>.from(dombas);
+
+  sorted.sort((a, b) {
+    int comparison;
+    if (field == 'tanggal_lahir') {
+      final aDate = DateTime.tryParse(a.tanggalLahir ?? '');
+      final bDate = DateTime.tryParse(b.tanggalLahir ?? '');
+      if (aDate == null && bDate == null) {
+        comparison = 0;
+      } else if (aDate == null) {
+        return 1;
+      } else if (bDate == null) {
+        return -1;
+      } else {
+        comparison = aDate.compareTo(bDate);
+      }
+    } else if (field == 'created_at') {
+      final aDate = DateTime.tryParse(a.createdAt ?? '');
+      final bDate = DateTime.tryParse(b.createdAt ?? '');
+      if (aDate == null && bDate == null) {
+        comparison = 0;
+      } else if (aDate == null) {
+        return 1;
+      } else if (bDate == null) {
+        return -1;
+      } else {
+        comparison = aDate.compareTo(bDate);
+      }
+    } else {
+      comparison = a.id.compareTo(b.id);
+    }
+    return ascending ? comparison : -comparison;
+  });
+  return sorted;
 }
 
 Map<String, dynamic> buildDombaCreatePayload({
@@ -170,11 +233,13 @@ Map<String, dynamic> buildDombaCreatePayload({
     return payload;
   }
 
-  if (sireId != null && sireGender != null &&
+  if (sireId != null &&
+      sireGender != null &&
       sireGender.toLowerCase() != 'jantan') {
     throw ArgumentError('Sire harus berjenis kelamin jantan');
   }
-  if (damId != null && damGender != null &&
+  if (damId != null &&
+      damGender != null &&
       damGender.toLowerCase() != 'betina') {
     throw ArgumentError('Dam harus berjenis kelamin betina');
   }
