@@ -1,14 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+
 import '../models/domba_model.dart';
 import '../services/domba_service.dart';
 
 final dombaServiceProvider = Provider((ref) => DombaService());
 
-final dombaListProvider = StateNotifierProvider<DombaListNotifier, AsyncValue<List<DombaModel>>>((ref) {
-  final service = ref.watch(dombaServiceProvider);
-  return DombaListNotifier(service);
-});
+final dombaListProvider =
+    StateNotifierProvider<DombaListNotifier, AsyncValue<List<DombaModel>>>((
+      ref,
+    ) {
+      final service = ref.watch(dombaServiceProvider);
+      return DombaListNotifier(service);
+    });
 
 class DombaListNotifier extends StateNotifier<AsyncValue<List<DombaModel>>> {
   final DombaService _service;
