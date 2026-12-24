@@ -18,6 +18,9 @@ class DombaListNotifier extends StateNotifier<AsyncValue<List<DombaModel>>> {
   int _requestGeneration = 0;
   String _search = '';
   String? _jenisKelamin;
+  String? _status;
+  String? _statusVerifikasi;
+  String? _ras;
 
   DombaListNotifier(this._service) : super(const AsyncValue.loading()) {
     fetchInitial();
@@ -36,6 +39,25 @@ class DombaListNotifier extends StateNotifier<AsyncValue<List<DombaModel>>> {
     await fetchInitial();
   }
 
+  Future<void> setFilters({
+    String? jenisKelamin,
+    String? status,
+    String? statusVerifikasi,
+    String? ras,
+  }) async {
+    if (_jenisKelamin == jenisKelamin &&
+        _status == status &&
+        _statusVerifikasi == statusVerifikasi &&
+        _ras == ras) {
+      return;
+    }
+    _jenisKelamin = jenisKelamin;
+    _status = status;
+    _statusVerifikasi = statusVerifikasi;
+    _ras = ras;
+    await fetchInitial();
+  }
+
   Future<void> fetchInitial() async {
     final requestGeneration = ++_requestGeneration;
     state = const AsyncValue.loading();
@@ -47,6 +69,9 @@ class DombaListNotifier extends StateNotifier<AsyncValue<List<DombaModel>>> {
       final result = await _service.getDaftarDomba(
         search: _search,
         jenisKelamin: _jenisKelamin,
+        status: _status,
+        statusVerifikasi: _statusVerifikasi,
+        ras: _ras,
       );
       if (requestGeneration != _requestGeneration) return;
 
@@ -77,6 +102,9 @@ class DombaListNotifier extends StateNotifier<AsyncValue<List<DombaModel>>> {
         cursor: _nextCursor,
         search: _search,
         jenisKelamin: _jenisKelamin,
+        status: _status,
+        statusVerifikasi: _statusVerifikasi,
+        ras: _ras,
       );
       if (requestGeneration != _requestGeneration) return;
 
