@@ -89,7 +89,9 @@ Map<String, dynamic> buildDombaUpdatePayload({
   final payload = <String, dynamic>{};
 
   if (tagId != (original.tagId ?? '').trim()) payload['tag_id'] = tagId;
-  if (nama != (original.nama ?? '').trim()) payload['nama'] = nama;
+  if (nama != (original.nama ?? '').trim()) {
+    payload['nama'] = nama.isEmpty ? null : nama;
+  }
   if (jenisKelamin != original.jenisKelamin.toLowerCase()) {
     payload['jenis_kelamin'] = jenisKelamin;
   }

@@ -51,6 +51,24 @@ Map<String, dynamic> _payload({
 }
 
 void main() {
+  test('nama domba boleh dikosongkan saat update', () {
+    final payload = buildDombaUpdatePayload(
+      original: _domba(),
+      tagId: 'D-2001',
+      nama: '',
+      jenisKelamin: 'betina',
+      status: 'aktif',
+      isFoundationStock: false,
+      tanggalLahir: '2026-01-10',
+      ras: 'Dorper',
+      kandang: 'Kandang A',
+      sireId: null,
+      damId: null,
+    );
+
+    expect(payload['nama'], isNull);
+  });
+
   test('filter tanggal lahir memakai batas inklusif', () {
     final dombas = [
       _domba(id: 1, tanggalLahir: '2025-12-31'),
