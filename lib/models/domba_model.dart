@@ -73,6 +73,108 @@ class DombaModel {
 bool canEditDombaParents(DombaModel domba) =>
     domba.sumberEntri != 'kelahiran_tercatat';
 
+String? validateDombaTagId(String? value) {
+  final tagId = value?.trim() ?? '';
+  if (tagId.isEmpty) return 'Tag ID wajib diisi';
+  if (!RegExp(r'^[A-Za-z]+-[0-9]+$').hasMatch(tagId)) {
+    return 'Gunakan format Tag ID seperti RA-1203';
+  }
+  return null;
+}
+
+String generateSuggestedDombaTag(List<DombaModel> dombas) {
+  final pattern = RegExp(r'^([A-Za-z]+)-(\d+)$');
+  final prefixCount = <String, int>{};
+  final prefixMax = <String, int>{};
+  final prefixWidth = <String, int>{};
+  final usedTags = <String>{};
+
+  for (final domba in dombas) {
+    final tagId = domba.tagId?.trim();
+    if (tagId == null || tagId.isEmpty) continue;
+    usedTags.add(tagId.toUpperCase());
+    final match = pattern.firstMatch(tagId);
+    if (match == null) continue;
+    final prefix = match.group(1)!.toUpperCase();
+    final digits = match.group(2)!;
+    final number = int.parse(digits);
+    prefixCount[prefix] = (prefixCount[prefix] ?? 0) + 1;
+    if (number > (prefixMax[prefix] ?? -1)) {
+      prefixMax[prefix] = number;
+    }
+    if (digits.length > (prefixWidth[prefix] ?? 0)) {
+      prefixWidth[prefix] = digits.length;
+    }
+  }
+
+  final prefix = prefixCount.isEmpty
+      ? 'RA'
+      : prefixCount.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+  var next = prefixCount.isEmpty
+      ? 1001 + dombas.length
+      : (prefixMax[prefix] ?? 0) + 1;
+  var width = prefixCount.isEmpty ? 4 : (prefixWidth[prefix] ?? 4);
+
+  while (true) {
+    final candidate = '$prefix-${next.toString().padLeft(width, '0')}';
+    if (!usedTags.contains(candidate)) return candidate;
+    next++;
+  }
+}
+
+bool isDombaTagIdInUse(
+  List<DombaModel> dombas,
+  String? tagId, {
+  int? excludeId,
+}) {
+  final normalizedTag = tagId?.trim().toUpperCase();
+  if (normalizedTag == null || normalizedTag.isEmpty) return false;
+  return dombas.any(
+    (domba) =>
+        domba.id != excludeId &&
+        domba.tagId?.trim().toUpperCase() == normalizedTag,
+  );
+}
+
+bool isDombaTagIdDuplicate(Map<String, dynamic> result) {
+  final errors = result['errors'];
+  if (errors is Map) {
+    for (final key in errors.keys) {
+      final normalizedKey = key.toString().toLowerCase().replaceAll('-', '_');
+      if (normalizedKey.contains('tag_id') ||
+          normalizedKey.contains('tag id')) {
+        return true;
+      }
+    }
+  }
+
+  final text = '${result['message'] ?? ''} ${_flattenErrorValues(errors)}'
+      .toLowerCase();
+  return (text.contains('tag_id') ||
+          text.contains('tag id') ||
+          text.contains('tagid')) &&
+      (text.contains('already') ||
+          text.contains('duplicate') ||
+          text.contains('duplikat') ||
+          text.contains('digunakan') ||
+          text.contains('exists') ||
+          text.contains('taken') ||
+          text.contains('unik'));
+}
+
+String _flattenErrorValues(dynamic value) {
+  if (value == null) return '';
+  if (value is Map) {
+    return value.entries
+        .map((entry) => '${entry.key} ${_flattenErrorValues(entry.value)}')
+        .join(' ');
+  }
+  if (value is Iterable) {
+    return value.map(_flattenErrorValues).join(' ');
+  }
+  return value.toString();
+}
+
 Map<String, dynamic> buildDombaUpdatePayload({
   required DombaModel original,
   required String tagId,
@@ -89,7 +191,9 @@ Map<String, dynamic> buildDombaUpdatePayload({
   final payload = <String, dynamic>{};
 
   if (tagId != (original.tagId ?? '').trim()) payload['tag_id'] = tagId;
-  if (nama != (original.nama ?? '').trim()) payload['nama'] = nama;
+  if (nama != (original.nama ?? '').trim()) {
+    payload['nama'] = nama.isEmpty ? null : nama;
+  }
   if (jenisKelamin != original.jenisKelamin.toLowerCase()) {
     payload['jenis_kelamin'] = jenisKelamin;
   }

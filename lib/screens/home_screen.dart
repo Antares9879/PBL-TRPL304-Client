@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../core/access_control.dart';
 import '../models/audit_log_model.dart';
 import '../providers/auth_provider.dart';
@@ -67,7 +68,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     setState(() {
       _isLoadingSummary = false;
       _recentLogs = recentLogs;
-      if (summaryRes['success'] == true && summaryRes['data'] is DashboardSummary) {
+      if (summaryRes['success'] == true &&
+          summaryRes['data'] is DashboardSummary) {
         _summary = summaryRes['data'] as DashboardSummary;
         _lastUpdated = DateTime.now();
         _summaryError = null;
@@ -125,7 +127,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         unselectedItemColor: const Color(0xFF8A9A89),
         type: BottomNavigationBarType.fixed,
         backgroundColor: Colors.white,
-        selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+        selectedLabelStyle: const TextStyle(
+          fontWeight: FontWeight.bold,
+          fontSize: 11,
+        ),
         unselectedLabelStyle: const TextStyle(fontSize: 11),
         elevation: 8,
         onTap: (index) {
@@ -163,8 +168,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final isAdmin = AccessControl.canAccessAdminMenu(role);
     final canViewAuditLog = AccessControl.canViewAuditLog(role);
     final pendingCount = _summary?.pendingVerifikasi ?? 0;
-    final riskyPairsCount = _summary?.pasanganBerisikoTerdeteksi ?? 0;
-    final pedigreeCompleteness = _summary?.kelengkapanSilsilahPersen;
 
     return SafeArea(
       child: RefreshIndicator(
@@ -229,24 +232,40 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2C3E2B)),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Color(0xFF2C3E2B),
+                                ),
                               )
-                            : const Icon(Icons.refresh, size: 22, color: Color(0xFF2C3E2B)),
-                        onPressed: _isLoadingSummary ? null : _loadDashboardData,
+                            : const Icon(
+                                Icons.refresh,
+                                size: 22,
+                                color: Color(0xFF2C3E2B),
+                              ),
+                        onPressed: _isLoadingSummary
+                            ? null
+                            : _loadDashboardData,
                       ),
                       GestureDetector(
                         onTap: isAdmin
                             ? () async {
                                 await Navigator.push(
                                   context,
-                                  MaterialPageRoute(builder: (context) => const VerifikasiEntriScreen()),
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        const VerifikasiEntriScreen(),
+                                  ),
                                 );
                                 _loadDashboardData();
                               }
                             : null,
                         child: Stack(
                           children: [
-                            const Icon(Icons.notifications_none, size: 26, color: Color(0xFF2C3E2B)),
+                            const Icon(
+                              Icons.notifications_none,
+                              size: 26,
+                              color: Color(0xFF2C3E2B),
+                            ),
                             if (pendingCount > 0)
                               Positioned(
                                 right: 1,
@@ -273,7 +292,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             color: Color(0xFF263C26),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.person, color: Colors.white, size: 18),
+                          child: const Icon(
+                            Icons.person,
+                            color: Colors.white,
+                            size: 18,
+                          ),
                         ),
                       ),
                     ],
@@ -281,7 +304,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ],
               ),
               const SizedBox(height: 20),
-              
+
               // Greeting
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -320,7 +343,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         backgroundColor: const Color(0xFFE4EFE4),
                         radius: 25,
                         child: Text(
-                          nama != null && nama.isNotEmpty ? nama[0].toUpperCase() : 'U',
+                          nama != null && nama.isNotEmpty
+                              ? nama[0].toUpperCase()
+                              : 'U',
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             color: Color(0xFF2C432B),
@@ -346,7 +371,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ],
               ),
               const SizedBox(height: 20),
-              
+
               // Banner Ringkasan Hari Ini
               Container(
                 width: double.infinity,
@@ -383,7 +408,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.circle, color: Color(0xFFC7E2C6), size: 7),
+                            Icon(
+                              Icons.circle,
+                              color: Color(0xFFC7E2C6),
+                              size: 7,
+                            ),
                             SizedBox(width: 8),
                             Text(
                               'RINGKASAN HARI INI',
@@ -422,7 +451,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 26),
-              
+
               // Kondisi Populasi
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -437,14 +466,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                   Text(
                     _lastUpdatedLabel(),
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF6B7A6A)),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF6B7A6A),
+                    ),
                   ),
                 ],
               ),
               if (_summaryError != null) ...[
                 const SizedBox(height: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFFFF4F4),
                     borderRadius: BorderRadius.circular(10),
@@ -452,12 +487,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.cloud_off, size: 16, color: Colors.red.shade700),
+                      Icon(
+                        Icons.cloud_off,
+                        size: 16,
+                        color: Colors.red.shade700,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           _summaryError!,
-                          style: TextStyle(fontSize: 11, color: Colors.red.shade900),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.red.shade900,
+                          ),
                         ),
                       ),
                     ],
@@ -467,120 +509,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               const SizedBox(height: 14),
               Row(
                 children: [
-                  _buildStatCard(_formatCount(_summary?.totalDomba), 'Total domba', Icons.pets),
+                  _buildStatCard(
+                    _formatCount(_summary?.totalDomba),
+                    'Total domba',
+                    Icons.pets,
+                  ),
                   const SizedBox(width: 10),
-                  _buildStatCard(_formatCount(_summary?.breedingStockAktif), 'Breeding aktif', Icons.account_tree_outlined),
+                  _buildStatCard(
+                    _formatCount(_summary?.breedingStockAktif),
+                    'Breeding aktif',
+                    Icons.account_tree_outlined,
+                  ),
                   const SizedBox(width: 10),
-                  _buildStatCard(_formatCount(_summary?.pendingVerifikasi), 'Verifikasi', Icons.access_time),
+                  _buildStatCard(
+                    _formatCount(_summary?.pendingVerifikasi),
+                    'Verifikasi',
+                    Icons.access_time,
+                  ),
                 ],
               ),
-              const SizedBox(height: 12),
-
-              // Kelengkapan Silsilah Card
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE5EDE5)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Kelengkapan data silsilah',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1B2C1A),
-                          ),
-                        ),
-                        Text(
-                          pedigreeCompleteness != null ? '$pedigreeCompleteness%' : '-',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.primaryDark,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: LinearProgressIndicator(
-                        value: ((pedigreeCompleteness ?? 0).clamp(0, 100)) / 100.0,
-                        minHeight: 7,
-                        backgroundColor: const Color(0xFFE8F1E8),
-                        color: AppTheme.primaryDark,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              
-              // Warning Card (Pasangan Berisiko Terdeteksi)
-              InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const PilihAnalisisScreen()),
-                  );
-                },
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE5EDE5),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFD4E3D4),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.warning_amber_rounded,
-                          color: Color(0xFF2C3E2B),
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _summary == null
-                                  ? 'Memantau pasangan berisiko'
-                                  : '$riskyPairsCount pasangan perlu perhatian',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                                color: Color(0xFF1B2C1A),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            const Text(
-                              'Risiko inbreeding di atas ambang aman (F > 6,25%)',
-                              style: TextStyle(fontSize: 11, color: Color(0xFF556654)),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right, color: Color(0xFF6B7A6A), size: 20),
-                    ],
-                  ),
-                ),
-              ),
-              
               const SizedBox(height: 26),
               // Aksi Cepat
               const Text(
@@ -595,21 +542,51 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _buildActionButton(context, 'Tambah\ndomba', Icons.add_circle_outline, onTap: () {
-                    setState(() => _currentIndex = 1);
-                  }),
-                  _buildActionButton(context, 'Cek\npasangan', Icons.swap_calls_outlined, onTap: () {
-                    Navigator.push(context, MaterialPageRoute(builder: (context) => const PilihAnalisisScreen()));
-                  }),
-                  _buildActionButton(context, 'Lihat\nsilsilah', Icons.account_tree_outlined, onTap: () {
-                    setState(() => _currentIndex = 2);
-                  }),
-                  _buildActionButton(context, 'Perkawinan', Icons.bar_chart, onTap: () {
-                    Navigator.push(context, MaterialPageRoute(builder: (context) => const RiwayatPerkawinanScreen()));
-                  }),
+                  _buildActionButton(
+                    context,
+                    'Tambah\ndomba',
+                    Icons.add_circle_outline,
+                    onTap: () {
+                      setState(() => _currentIndex = 1);
+                    },
+                  ),
+                  _buildActionButton(
+                    context,
+                    'Cek\npasangan',
+                    Icons.swap_calls_outlined,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const PilihAnalisisScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  _buildActionButton(
+                    context,
+                    'Lihat\nsilsilah',
+                    Icons.account_tree_outlined,
+                    onTap: () {
+                      setState(() => _currentIndex = 2);
+                    },
+                  ),
+                  _buildActionButton(
+                    context,
+                    'Perkawinan',
+                    Icons.bar_chart,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const RiwayatPerkawinanScreen(),
+                        ),
+                      );
+                    },
+                  ),
                 ],
               ),
-              
+
               const SizedBox(height: 26),
               // Aktivitas Terbaru (Audit Log untuk Admin, ringkasan info untuk Peternak)
               if (canViewAuditLog) ...[
@@ -628,7 +605,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       onTap: () {
                         Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (context) => const AuditLogScreen()),
+                          MaterialPageRoute(
+                            builder: (context) => const AuditLogScreen(),
+                          ),
                         );
                       },
                       child: const Text(
@@ -651,12 +630,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     Icons.history,
                   )
                 else
-                  ..._recentLogs.map((log) => _buildActivityItem(
-                        '${log.action.toUpperCase()} • ${log.objectTable ?? "sistem"}',
-                        '${log.actorName ?? "User #${log.actorUserId ?? "-"}"} • ${log.createdAt ?? "-"}',
-                        (log.result ?? 'ok').toUpperCase(),
-                        Icons.verified_outlined,
-                      )),
+                  ..._recentLogs.map(
+                    (log) => _buildActivityItem(
+                      '${log.action.toUpperCase()} • ${log.objectTable ?? "sistem"}',
+                      '${log.actorName ?? "User #${log.actorUserId ?? "-"}"} • ${log.createdAt ?? "-"}',
+                      (log.result ?? 'ok').toUpperCase(),
+                      Icons.verified_outlined,
+                    ),
+                  ),
               ],
             ],
           ),
@@ -713,7 +694,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _buildActionButton(BuildContext context, String label, IconData icon, {VoidCallback? onTap}) {
+  Widget _buildActionButton(
+    BuildContext context,
+    String label,
+    IconData icon, {
+    VoidCallback? onTap,
+  }) {
     return GestureDetector(
       onTap: onTap,
       child: Column(
@@ -742,7 +728,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _buildActivityItem(String title, String subtitle, String status, IconData icon) {
+  Widget _buildActivityItem(
+    String title,
+    String subtitle,
+    String status,
+    IconData icon,
+  ) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
@@ -777,7 +768,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 const SizedBox(height: 3),
                 Text(
                   subtitle,
-                  style: const TextStyle(fontSize: 10.5, color: Color(0xFF70806F)),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: Color(0xFF70806F),
+                  ),
                 ),
               ],
             ),
@@ -825,7 +819,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   decoration: BoxDecoration(
                     color: const Color(0xFFFEF9E7),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFFDECB2), width: 1.2),
+                    border: Border.all(
+                      color: const Color(0xFFFDECB2),
+                      width: 1.2,
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -875,12 +872,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         onTap: () async {
                           await Navigator.push(
                             context,
-                            MaterialPageRoute(builder: (context) => const VerifikasiEntriScreen()),
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  const VerifikasiEntriScreen(),
+                            ),
                           );
                           _loadDashboardData();
                         },
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFFF6D679),
                             borderRadius: BorderRadius.circular(8),
@@ -912,227 +915,253 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               if (isAdmin && (pendingCount == null || pendingCount > 0))
                 const SizedBox(height: 18),
 
-            // 2. Header Section
-            const Row(
-              children: [
-                Icon(Icons.hub_outlined, size: 14, color: AppTheme.primaryDark),
-                SizedBox(width: 6),
-                Text(
-                  'PUSAT KENDALI PEMULIAAN',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
+              // 2. Header Section
+              const Row(
+                children: [
+                  Icon(
+                    Icons.hub_outlined,
+                    size: 14,
                     color: AppTheme.primaryDark,
-                    letterSpacing: 0.8,
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Menu Pemuliaan (Breeding)',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                fontFamily: 'Georgia',
-                color: Color(0xFF1B2C1A),
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Kelola silsilah terencana, perkawinan, serta evaluasi risiko kekerabatan kawanan domba.',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: AppTheme.textGrey,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // 3. Card Modul 07 - Analisis Kekerabatan
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFE4EDE4)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.02),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
+                  SizedBox(width: 6),
+                  Text(
+                    'PUSAT KENDALI PEMULIAAN',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.primaryDark,
+                      letterSpacing: 0.8,
+                    ),
                   ),
                 ],
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFDCEDDC),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Text(
-                          'Analisis Kekerabatan',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF2E4B2B),
+              const SizedBox(height: 6),
+              const Text(
+                'Menu Pemuliaan (Breeding)',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'Georgia',
+                  color: Color(0xFF1B2C1A),
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Kelola silsilah terencana, perkawinan, serta evaluasi risiko kekerabatan kawanan domba.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: AppTheme.textGrey,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // 3. Card Modul 07 - Analisis Kekerabatan
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFE4EDE4)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.02),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFDCEDDC),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Text(
+                            'Analisis Kekerabatan',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF2E4B2B),
+                            ),
                           ),
                         ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF384E37),
-                          borderRadius: BorderRadius.circular(10),
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF384E37),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.grid_view,
+                            color: Colors.white,
+                            size: 18,
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.grid_view,
-                          color: Colors.white,
-                          size: 18,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'Cek Pasangan & Rekomendasi',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1F2F1E),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Cek tingkat kekerabatan calon pasangan, lihat ranking kandidat teraman, atau cari rekomendasi yang menyeimbangkan risiko kekerabatan dengan mutu genetik.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF556054),
-                      height: 1.45,
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Cek Pasangan & Rekomendasi',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF1F2F1E),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      _buildBreedingPill(
-                        context,
-                        'Cek Pasangan Spesifik',
-                        Icons.swap_calls_outlined,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const CekManualScreen()),
-                          );
-                        },
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Cek tingkat kekerabatan calon pasangan, lihat ranking kandidat teraman, atau cari rekomendasi yang menyeimbangkan risiko kekerabatan dengan mutu genetik.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF556054),
+                        height: 1.45,
                       ),
-                      const SizedBox(width: 8),
-                      _buildBreedingPill(
-                        context,
-                        'Ranking Teraman',
-                        Icons.check_circle_outlined,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const RekomendasiRankingScreen()),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  _buildBreedingPill(
-                    context,
-                    'Rekomendasi Gabungan (Mutu + Kekerabatan)',
-                    Icons.balance,
-                    isFullWidth: true,
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => const RekomendasiGabunganScreen()),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF3B5139),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        _buildBreedingPill(
+                          context,
+                          'Cek Pasangan Spesifik',
+                          Icons.swap_calls_outlined,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const CekManualScreen(),
+                              ),
+                            );
+                          },
                         ),
-                        elevation: 0,
-                      ),
-                      onPressed: () {
+                        const SizedBox(width: 8),
+                        _buildBreedingPill(
+                          context,
+                          'Ranking Teraman',
+                          Icons.check_circle_outlined,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const RekomendasiRankingScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    _buildBreedingPill(
+                      context,
+                      'Rekomendasi Gabungan (Mutu + Kekerabatan)',
+                      Icons.balance,
+                      isFullWidth: true,
+                      onTap: () {
                         Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (context) => const PilihAnalisisScreen()),
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                const RekomendasiGabunganScreen(),
+                          ),
                         );
                       },
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Mulai Analisis Pasangan',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF3B5139),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          SizedBox(width: 8),
-                          Icon(Icons.arrow_forward, size: 16),
-                        ],
+                          elevation: 0,
+                        ),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const PilihAnalisisScreen(),
+                            ),
+                          );
+                        },
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Mulai Analisis Pasangan',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            SizedBox(width: 8),
+                            Icon(Icons.arrow_forward, size: 16),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 18),
+              const SizedBox(height: 18),
 
-            // 4. Card Modul 04 - Siklus Reproduksi
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFE4EDE4)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.02),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEFF5EF),
-                      borderRadius: BorderRadius.circular(12),
+              // 4. Card Modul 04 - Siklus Reproduksi
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFE4EDE4)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.02),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
                     ),
-                    child: const Text(
-                      'Siklus Reproduksi',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF4A5C49),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEFF5EF),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Text(
+                        'Siklus Reproduksi',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF4A5C49),
+                        ),
                       ),
                     ),
-                  ),
                     const SizedBox(height: 10),
                     // Badge antrean verifikasi
                     if (pendingCount != null && pendingCount > 0)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFFFFDF5),
                           borderRadius: BorderRadius.circular(16),
@@ -1141,7 +1170,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.circle, color: Color(0xFFE6A74C), size: 7),
+                            const Icon(
+                              Icons.circle,
+                              color: Color(0xFFE6A74C),
+                              size: 7,
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               '$pendingCount entri menunggu verifikasi admin',
@@ -1155,279 +1188,302 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                     const SizedBox(height: 12),
-                  const Text(
-                    'Riwayat Perkawinan',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1F2F1E),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Catat histori perkawinan, laporkan hasil kelahiran termasuk anak kembar, dan pantau data langsung masuk ke silsilah setelah diverifikasi.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF556054),
-                      height: 1.45,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      _buildBreedingPill(
-                        context,
-                        'Catat Perkawinan Baru',
-                        Icons.calendar_month_outlined,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const CatatPerkawinanScreen()),
-                          );
-                        },
-                      ),
-                      const SizedBox(width: 8),
-                      _buildBreedingPill(
-                        context,
-                        'Laporkan Kelahiran',
-                        Icons.child_friendly_outlined,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const LaporKelahiranScreen()),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Color(0xFF3B5139), width: 1.2),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => const RiwayatPerkawinanScreen()),
-                        );
-                      },
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Buka Riwayat Perkawinan',
-                            style: TextStyle(
-                              color: Color(0xFF3B5139),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13.5,
-                            ),
-                          ),
-                          SizedBox(width: 8),
-                          Icon(Icons.arrow_forward, size: 16, color: Color(0xFF3B5139)),
-                        ],
+                    const Text(
+                      'Riwayat Perkawinan',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF1F2F1E),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-
-            // 5. Card Banner Data Kekerabatan Tercatat & Terverifikasi
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFE4EDE4)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.02),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Gambar Banner Domba dengan Overlay
-                  Container(
-                    height: 140,
-                    width: double.infinity,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF2C3E2B),
-                      image: DecorationImage(
-                        image: NetworkImage(
-                          'https://images.unsplash.com/photo-1484557052118-f32bd25b45b5?auto=format&fit=crop&w=900&q=80',
-                        ),
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                    child: Stack(
-                      children: [
-                        // Gradient Overlay Hitam Transparan di bawah
-                        Positioned.fill(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  Colors.black.withValues(alpha: 0.1),
-                                  Colors.black.withValues(alpha: 0.75),
-                                ],
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          left: 16,
-                          bottom: 14,
-                          right: 16,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.45),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.3),
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.check_circle_outline, color: Colors.white, size: 12),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'SILSILAH TERCATAT',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.bold,
-                                        letterSpacing: 0.6,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              const Text(
-                                'Data Kekerabatan Tercatat & Terverifikasi',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  // Keterangan di bawah banner
-                  const Padding(
-                    padding: EdgeInsets.all(16.0),
-                    child: Text(
-                      'Kalkulasi koefisien kekerabatan (metode tabular Wright) berbasis arsip silsilah ternak tercatat hingga 3 generasi.',
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Catat histori perkawinan, laporkan hasil kelahiran termasuk anak kembar, dan pantau data langsung masuk ke silsilah setelah diverifikasi.',
                       style: TextStyle(
                         fontSize: 12,
                         color: Color(0xFF556054),
                         height: 1.45,
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-
-            // 6. Card Edukasi "Mengapa pemuliaan terencana penting?"
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF7F5EB),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFEBE6D5)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE6DEC9),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.info_outline,
-                      color: Color(0xFF6B5833),
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(height: 14),
+                    Row(
                       children: [
-                        const Text(
-                          'Mengapa pemuliaan terencana penting?',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF332B1A),
-                          ),
+                        _buildBreedingPill(
+                          context,
+                          'Catat Perkawinan Baru',
+                          Icons.calendar_month_outlined,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const CatatPerkawinanScreen(),
+                              ),
+                            );
+                          },
                         ),
-                        const SizedBox(height: 8),
-                        RichText(
-                          text: const TextSpan(
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: Color(0xFF574E3C),
-                              height: 1.5,
-                              fontFamily: 'Roboto',
-                            ),
-                            children: [
-                              TextSpan(
-                                text:
-                                    'Perkawinan sedarah (inbreeding tinggi) dapat memicu ',
+                        const SizedBox(width: 8),
+                        _buildBreedingPill(
+                          context,
+                          'Laporkan Kelahiran',
+                          Icons.child_friendly_outlined,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const LaporKelahiranScreen(),
                               ),
-                              TextSpan(
-                                text: 'depresi inbreeding',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF2C2415),
-                                ),
-                              ),
-                              TextSpan(
-                                text:
-                                    ', seperti penurunan bobot lahir, daya tahan tubuh rentan penyakit, serta meningkatnya risiko kelainan fisik atau cacat bawaan pada cempe. Pencatatan silsilah yang teliti menjaga kebugaran genetik kawanan secara berkelanjutan.',
-                              ),
-                            ],
-                          ),
+                            );
+                          },
                         ),
                       ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(
+                            color: Color(0xFF3B5139),
+                            width: 1.2,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  const RiwayatPerkawinanScreen(),
+                            ),
+                          );
+                        },
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Buka Riwayat Perkawinan',
+                              style: TextStyle(
+                                color: Color(0xFF3B5139),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            SizedBox(width: 8),
+                            Icon(
+                              Icons.arrow_forward,
+                              size: 16,
+                              color: Color(0xFF3B5139),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 24),
-          ],
+              const SizedBox(height: 18),
+
+              // 5. Card Banner Data Kekerabatan Tercatat & Terverifikasi
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFE4EDE4)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.02),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Gambar Banner Domba dengan Overlay
+                    Container(
+                      height: 140,
+                      width: double.infinity,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF2C3E2B),
+                        image: DecorationImage(
+                          image: NetworkImage(
+                            'https://images.unsplash.com/photo-1484557052118-f32bd25b45b5?auto=format&fit=crop&w=900&q=80',
+                          ),
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      child: Stack(
+                        children: [
+                          // Gradient Overlay Hitam Transparan di bawah
+                          Positioned.fill(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    Colors.black.withValues(alpha: 0.1),
+                                    Colors.black.withValues(alpha: 0.75),
+                                  ],
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: 16,
+                            bottom: 14,
+                            right: 16,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.45),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.3,
+                                      ),
+                                      width: 0.8,
+                                    ),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.check_circle_outline,
+                                        color: Colors.white,
+                                        size: 12,
+                                      ),
+                                      SizedBox(width: 4),
+                                      Text(
+                                        'SILSILAH TERCATAT',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.bold,
+                                          letterSpacing: 0.6,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                const Text(
+                                  'Data Kekerabatan Tercatat & Terverifikasi',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Keterangan di bawah banner
+                    const Padding(
+                      padding: EdgeInsets.all(16.0),
+                      child: Text(
+                        'Kalkulasi koefisien kekerabatan (metode tabular Wright) berbasis arsip silsilah ternak tercatat hingga 3 generasi.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF556054),
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // 6. Card Edukasi "Mengapa pemuliaan terencana penting?"
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF7F5EB),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFEBE6D5)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE6DEC9),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.info_outline,
+                        color: Color(0xFF6B5833),
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Mengapa pemuliaan terencana penting?',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF332B1A),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          RichText(
+                            text: const TextSpan(
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: Color(0xFF574E3C),
+                                height: 1.5,
+                                fontFamily: 'Roboto',
+                              ),
+                              children: [
+                                TextSpan(
+                                  text: 'Perkawinan sedarah (inbreeding tinggi) dapat memicu ',
+                                ),
+                                TextSpan(
+                                  text: 'depresi inbreeding',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF2C2415),
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: ', seperti penurunan bobot lahir, daya tahan tubuh rentan penyakit, serta meningkatnya risiko kelainan fisik atau cacat bawaan pada cempe. Pencatatan silsilah yang teliti menjaga kebugaran genetik kawanan secara berkelanjutan.',
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -1450,7 +1506,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
         child: Row(
           mainAxisSize: isFullWidth ? MainAxisSize.max : MainAxisSize.min,
-          mainAxisAlignment: isFullWidth ? MainAxisAlignment.center : MainAxisAlignment.start,
+          mainAxisAlignment: isFullWidth
+              ? MainAxisAlignment.center
+              : MainAxisAlignment.start,
           children: [
             Icon(icon, size: 14, color: const Color(0xFF355234)),
             const SizedBox(width: 6),
@@ -1476,4 +1534,3 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Expanded(child: content);
   }
 }
-

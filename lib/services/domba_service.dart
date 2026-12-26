@@ -107,6 +107,7 @@ class DombaService {
       return {
         'success': false,
         'message': response.data['message'] ?? 'Gagal menambah data',
+        'errors': response.data['errors'],
       };
     } on DioException catch (e) {
       if (e.type == DioExceptionType.connectionTimeout ||
@@ -132,6 +133,7 @@ class DombaService {
       return {
         'success': false,
         'message': e.response?.data['message'] ?? e.message,
+        'errors': e.response?.data is Map ? e.response?.data['errors'] : null,
       };
     }
   }

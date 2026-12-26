@@ -7,12 +7,13 @@ DombaModel _domba({
   int? sireId,
   int? damId,
   int id = 501,
+  String? tagId,
   String? tanggalLahir = '2026-01-10',
   String? createdAt = '2026-01-10T08:00:00Z',
 }) {
   return DombaModel(
     id: id,
-    tagId: 'D-2001',
+    tagId: tagId ?? 'D-2001',
     nama: 'Domba Lama',
     jenisKelamin: 'betina',
     tanggalLahir: tanggalLahir,
@@ -51,6 +52,24 @@ Map<String, dynamic> _payload({
 }
 
 void main() {
+  test('nama domba boleh dikosongkan saat update', () {
+    final payload = buildDombaUpdatePayload(
+      original: _domba(),
+      tagId: 'D-2001',
+      nama: '',
+      jenisKelamin: 'betina',
+      status: 'aktif',
+      isFoundationStock: false,
+      tanggalLahir: '2026-01-10',
+      ras: 'Dorper',
+      kandang: 'Kandang A',
+      sireId: null,
+      damId: null,
+    );
+
+    expect(payload['nama'], isNull);
+  });
+
   test('filter tanggal lahir memakai batas inklusif', () {
     final dombas = [
       _domba(id: 1, tanggalLahir: '2025-12-31'),
@@ -224,5 +243,58 @@ void main() {
     expect(merged.status, original.status);
     expect(merged.sireId, original.sireId);
     expect(merged.damId, original.damId);
+  });
+
+  test('tag id kosong tidak valid', () {
+    expect(validateDombaTagId('  '), 'Tag ID wajib diisi');
+  });
+
+  test('tag id tanpa angka pada suffix tidak valid', () {
+    expect(
+      validateDombaTagId('RA-BESAR'),
+      'Gunakan format Tag ID seperti RA-1203',
+    );
+  });
+
+  test('tag id dengan format PREFIX-ANGKA valid', () {
+    expect(validateDombaTagId('RA-1203'), isNull);
+  });
+
+  test('generator tag melompati tag yang sudah ada', () {
+    final dombas = [
+      _domba(id: 1, tagId: 'RA-1201'),
+      _domba(id: 2, tagId: 'RA-1202'),
+    ];
+
+    expect(generateSuggestedDombaTag(dombas), 'RA-1203');
+  });
+
+  test('respons server mengenali duplikat tag dari errors', () {
+    expect(
+      isDombaTagIdDuplicate({
+        'message': 'Validasi gagal',
+        'errors': {
+          'tag_id': ['Tag ID sudah digunakan'],
+        },
+      }),
+      isTrue,
+    );
+  });
+
+  test('respons server mengenali duplikat tag dari pesan', () {
+    expect(
+      isDombaTagIdDuplicate({'message': 'tag_id sudah digunakan'}),
+      isTrue,
+    );
+  });
+
+  test('tag yang sudah dipakai terdeteksi tanpa membedakan huruf besar', () {
+    final dombas = [_domba(id: 1, tagId: 'RA-1201')];
+    expect(isDombaTagIdInUse(dombas, ' ra-1201 '), isTrue);
+  });
+
+  test('update mengabaikan Tag ID domba yang sedang diedit', () {
+    final dombas = [_domba(id: 501, tagId: 'RA-1201')];
+    expect(isDombaTagIdInUse(dombas, 'RA-1201', excludeId: 501), isFalse);
   });
 }

@@ -110,30 +110,7 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
   /// muncul di data yang sudah dimuat. Tetap bisa diubah pengguna; keunikan
   /// final divalidasi server (409 "tag_id sudah digunakan").
   String _computeSuggestedTag() {
-    final pattern = RegExp(r'^([A-Za-z]+)-(\d+)$');
-    final prefixCount = <String, int>{};
-    final prefixMax = <String, int>{};
-    final prefixWidth = <String, int>{};
-    for (final d in _loadedDomba) {
-      final m = pattern.firstMatch(d.tagId ?? '');
-      if (m == null) continue;
-      final prefix = m.group(1)!.toUpperCase();
-      final digits = m.group(2)!;
-      final n = int.parse(digits);
-      prefixCount[prefix] = (prefixCount[prefix] ?? 0) + 1;
-      if (n > (prefixMax[prefix] ?? -1)) {
-        prefixMax[prefix] = n;
-      }
-      if (digits.length > (prefixWidth[prefix] ?? 0)) {
-        prefixWidth[prefix] = digits.length;
-      }
-    }
-    if (prefixCount.isEmpty) return 'RA-${1001 + _loadedDomba.length}';
-    final prefix = prefixCount.entries
-        .reduce((a, b) => a.value >= b.value ? a : b)
-        .key;
-    final next = (prefixMax[prefix] ?? 0) + 1;
-    return '$prefix-${next.toString().padLeft(prefixWidth[prefix] ?? 4, '0')}';
+    return generateSuggestedDombaTag(_loadedDomba);
   }
 
   String _formatTanggal(DateTime d) =>
@@ -285,10 +262,10 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
       );
     } on ArgumentError catch (error) {
       setState(() => _submitting = false);
-      final message = error.message?.toString() ?? 'Tetua tidak sesuai jenis kelamin.';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      final message =
+          error.message?.toString() ?? 'Tetua tidak sesuai jenis kelamin.';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
       return;
     }
 
@@ -299,7 +276,7 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
     if (result['success'] != true) {
       final msg = (result['message'] ?? 'Gagal menyimpan data domba')
           .toString();
-      if (msg.toLowerCase().contains('tag_id')) {
+      if (isDombaTagIdDuplicate(result)) {
         setState(
           () => _tagServerError = 'Tag ID sudah digunakan, pakai tag lain.',
         );
@@ -647,6 +624,7 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
           key: const Key('tambah_domba_tag'),
           controller: _tagCtrl,
           textCapitalization: TextCapitalization.characters,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           style: const TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: 15,
@@ -706,7 +684,11 @@ class _TambahDombaSheetState extends ConsumerState<TambahDombaSheet> {
                 suffixIconConstraints: const BoxConstraints(minHeight: 32),
               ),
           validator: (v) {
-            if (v == null || v.trim().isEmpty) return 'Tag ID wajib diisi';
+            final validationError = validateDombaTagId(v);
+            if (validationError != null) return validationError;
+            if (isDombaTagIdInUse(_loadedDomba, v)) {
+              return 'Tag ID sudah digunakan, pakai tag lain.';
+            }
             return _tagServerError;
           },
         ),
