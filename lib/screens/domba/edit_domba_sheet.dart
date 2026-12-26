@@ -8,6 +8,7 @@ import '../../services/domba_service.dart';
 import '../../theme/app_theme.dart';
 import '../../core/access_control.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/domba_provider.dart';
 
 /// Bottom sheet "Edit Data Domba" (Modul 1).
 ///
@@ -94,6 +95,7 @@ class _EditDombaSheetState extends ConsumerState<EditDombaSheet> {
 
   bool _submitting = false;
   String? _serverError;
+  String? _tagServerError;
 
   @override
   void initState() {
@@ -116,7 +118,12 @@ class _EditDombaSheetState extends ConsumerState<EditDombaSheet> {
     _sire = widget.initialSire;
     _dam = widget.initialDam;
 
-    _tagCtrl.addListener(() => setState(() => _serverError = null));
+    _tagCtrl.addListener(() {
+      setState(() {
+        _serverError = null;
+        _tagServerError = null;
+      });
+    });
     _namaCtrl.addListener(() => setState(() {}));
   }
 
@@ -182,6 +189,7 @@ class _EditDombaSheetState extends ConsumerState<EditDombaSheet> {
     setState(() {
       _submitting = true;
       _serverError = null;
+      _tagServerError = null;
     });
 
     final orig = widget.domba;
@@ -238,7 +246,16 @@ class _EditDombaSheetState extends ConsumerState<EditDombaSheet> {
     } else {
       final msg = (result['message'] ?? 'Gagal memperbarui data domba')
           .toString();
-      setState(() => _serverError = msg);
+      final isTagError = isDombaTagIdDuplicate(result);
+      setState(() {
+        _serverError = isTagError ? null : msg;
+        _tagServerError = isTagError
+            ? 'Tag ID sudah digunakan, pakai tag lain.'
+            : null;
+      });
+      if (isTagError) {
+        _formKey.currentState?.validate();
+      }
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(msg), backgroundColor: Colors.red));
@@ -543,14 +560,25 @@ class _EditDombaSheetState extends ConsumerState<EditDombaSheet> {
         TextFormField(
           controller: _tagCtrl,
           textCapitalization: TextCapitalization.characters,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           style: const TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: 15,
             color: AppTheme.textDark,
           ),
           decoration: _decoration(hint: 'Contoh: RA-1203'),
-          validator: (v) =>
-              (v == null || v.trim().isEmpty) ? 'Tag ID wajib diisi' : null,
+          validator: (v) {
+            final validationError = validateDombaTagId(v);
+            if (validationError != null) return validationError;
+            if (isDombaTagIdInUse(
+              ref.read(dombaListProvider).asData?.value ?? const <DombaModel>[],
+              v,
+              excludeId: widget.domba.id,
+            )) {
+              return 'Tag ID sudah digunakan, pakai tag lain.';
+            }
+            return _tagServerError;
+          },
         ),
       ],
     );
