@@ -10,7 +10,7 @@ Aplikasi mobile untuk mencatat data, silsilah, performa, dan perkawinan domba di
 
 ## Tampilan Aplikasi (Screenshots)
 
-| Beranda | Rekomendasi Pasangan | Detail Domba |
+| Visualisasi Kekerabatan | Cek Kekerabatan Pasangan Domba | Catat Perkawinan |
 | :---: | :---: | :---: |
 | <img src="assets/screenshots/Halaman Visualisasi Kekerabatan.png" width="220"/> | <img src="assets/screenshots/Mode 1 Cek Kekerabatan.png" width="220"/> | <img src="assets/screenshots/Form Catat Perkawinan.png" width="220"/> |
 
